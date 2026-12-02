@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>قارئ — Qari</title>
 <meta name="description" content="تطبيق ويب لقراءة الكتب: مكتبة، قارئ EPUB/PDF، أهداف، إحصائيات، وترشيحات.">
-<link rel="stylesheet" href="css/styles.css?v=1.6.1">
+<link rel="stylesheet" href="css/styles.css?v=1.6.2">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f4e5f">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -24,6 +24,7 @@
     <a href="#/community" data-route="community" data-i18n="navCommunity">المجتمع</a>
     <a href="#/settings" data-route="settings" data-i18n="navSettings">الإعدادات</a>
     <a href="#/account" data-route="account" data-i18n="navAccount">الحساب</a>
+    <a href="#" id="navLogout" data-i18n="navLogout" style="display:none">خروج</a>
   </nav>
   <button id="addBookBtn" class="btn btn-primary">＋ <span data-i18n="addBook">أضف كتاب</span></button>
 </header>
@@ -126,6 +127,6 @@
 <script src="js/vendor/epub.min.js"></script>
 <script src="js/vendor/pdf.min.js"></script>
 <script>if(location.protocol==="file:"){document.write('<script src="js/vendor/pdf.worker.min.js"><\/script>');}</script>
-<script src="js/app.bundle.js?v=1.6.1"></script>
+<script src="js/app.bundle.js?v=1.6.2"></script>
 </body>
 </html>
