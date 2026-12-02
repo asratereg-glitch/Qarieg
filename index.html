@@ -103,6 +103,22 @@
   </div>
 </div>
 
+<!-- Login prompt modal (logged-out visitor taps "add book" in Discover) -->
+<div id="loginModal" class="modal hidden">
+  <div class="modal-card" style="max-width:420px">
+    <div class="modal-head"><h2 data-i18n="login">تسجيل الدخول</h2><button class="icon-btn modal-close" id="lmClose">✕</button></div>
+    <p class="muted" style="margin-bottom:.8rem" data-i18n="loginToAdd">سجّل الدخول عشان تضيف الكتاب لمكتبتك</p>
+    <div style="display:grid;gap:.5rem">
+      <input id="lmEmail" type="email" dir="ltr" data-i18n-ph="email" placeholder="الإيميل" autocomplete="email">
+      <input id="lmPass" type="password" dir="ltr" data-i18n-ph="password" placeholder="الباسورد" autocomplete="current-password">
+      <button id="lmLogin" class="btn btn-primary" data-i18n="login">تسجيل الدخول</button>
+      <button id="lmGoogle" class="btn">G <span data-i18n="continueWithGoogle">دخول بجوجل</span></button>
+      <button id="lmSignup" class="btn" data-i18n="createAccount">اعمل حساب جديد</button>
+    </div>
+    <p class="muted" id="lmErr" style="margin-top:.6rem;color:var(--bad)"></p>
+  </div>
+</div>
+
 <div id="toast" class="hidden"></div>
 <div id="splash"><div class="splash-book">📖</div><div data-i18n="appName">قارئ</div></div>
 
