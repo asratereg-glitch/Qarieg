@@ -505,6 +505,18 @@
       publishNeedsSync: "\u0639\u0634\u0627\u0646 \u062A\u0646\u0634\u0631 \u0644\u0627\u0632\u0645 \u062A\u0648\u0635\u0644 \u0645\u0632\u0627\u0645\u0646\u0629 GitHub \u0645\u0646 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0623\u0648\u0644\u064B\u0627.",
       fileTooBig: "\u0627\u0644\u0645\u0644\u0641 \u0623\u0643\u0628\u0631 \u0645\u0646 40MB",
       publishConflict: "\u062A\u0639\u0627\u0631\u0636 \u0623\u062B\u0646\u0627\u0621 \u0627\u0644\u0646\u0634\u0631\u060C \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A",
+      coverStep: "\u063A\u0644\u0627\u0641 \u0627\u0644\u0643\u062A\u0627\u0628",
+      changeCover: "\u063A\u064A\u0651\u0631 \u0627\u0644\u063A\u0644\u0627\u0641",
+      coverUrlBtn: "\u0631\u0627\u0628\u0637 \u0635\u0648\u0631\u0629",
+      removeCover: "\u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u063A\u0644\u0627\u0641",
+      coverUrlPh: "\u0627\u0644\u0635\u0642 \u0631\u0627\u0628\u0637 \u0635\u0648\u0631\u0629 \u0627\u0644\u063A\u0644\u0627\u0641\u2026",
+      coverUrlInvalid: "\u0627\u0644\u0631\u0627\u0628\u0637 \u0645\u0634 \u0635\u062D\u064A\u062D\u060C \u0644\u0627\u0632\u0645 \u064A\u0628\u062F\u0623 \u0628\u0640 https://",
+      coverHint: "\u062F\u0647 \u0627\u0644\u063A\u0644\u0627\u0641 \u0627\u0644\u0644\u064A \u0647\u064A\u0638\u0647\u0631 \u0641\u064A \u0627\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629. \u0644\u0648 \u0645\u0641\u064A\u0634 \u063A\u0644\u0627\u0641\u060C \u0627\u0644\u0643\u062A\u0627\u0628 \u0647\u064A\u0638\u0647\u0631 \u0628\u063A\u0644\u0627\u0641 \u0627\u0641\u062A\u0631\u0627\u0636\u064A.",
+      back: "\u0631\u062C\u0648\u0639",
+      loginRequired: "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0627\u0644\u0623\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u0636\u064A\u0641 \u0644\u0645\u0643\u062A\u0628\u062A\u0643",
+      loginToAdd: "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u0636\u064A\u0641 \u0627\u0644\u0643\u062A\u0627\u0628 \u0644\u0645\u0643\u062A\u0628\u062A\u0643",
+      continueWithGoogle: "\u062F\u062E\u0648\u0644 \u0628\u062C\u0648\u062C\u0644",
+      createAccount: "\u0627\u0639\u0645\u0644 \u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F",
       publicLibrary: "\u0627\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629",
       emptyPublic: "\u0627\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0644\u0633\u0647 \u0641\u0627\u0636\u064A\u0629",
       emptyPublicSub: "\u0627\u0644\u0623\u062F\u0645\u0646 \u0644\u0633\u0647 \u0645\u0636\u0627\u0641\u0634 \u0643\u062A\u0628 \u0644\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629.",
@@ -683,6 +695,18 @@
       publishNeedsSync: "Connect GitHub sync in Settings first to publish.",
       fileTooBig: "File is larger than 40MB",
       publishConflict: "Publish conflict, please retry",
+      coverStep: "Book cover",
+      changeCover: "Change cover",
+      coverUrlBtn: "Image URL",
+      removeCover: "Remove cover",
+      coverUrlPh: "Paste a cover image URL\u2026",
+      coverUrlInvalid: "Invalid URL \u2014 it must start with https://",
+      coverHint: "This is the cover shown in the public library. Without a cover the book shows a default cover.",
+      back: "Back",
+      loginRequired: "Sign in first to add to your library",
+      loginToAdd: "Sign in to add this book to your library",
+      continueWithGoogle: "Continue with Google",
+      createAccount: "Create an account",
       publicLibrary: "Public library",
       emptyPublic: "The public library is empty",
       emptyPublicSub: "The admin has not added any public books yet.",
@@ -23339,7 +23363,12 @@ ${suffix}`;
     }
     c.querySelector("button").onclick = (e) => {
       e.stopPropagation();
-      saveToMyLibrary({ title: it.title, author: it.author, format: "web", cover: it.cover, source: "openlibrary", subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || "", year: it.year || "" });
+      const meta3 = { title: it.title, author: it.author, format: "web", cover: it.cover, source: "openlibrary", subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || "", year: it.year || "" };
+      if (!isLoggedIn()) {
+        openLoginModal({ kind: "save-book", book: meta3 });
+        return;
+      }
+      saveToMyLibrary(meta3);
       e.target.textContent = t("inMyLibrary");
       e.target.disabled = true;
       toast(t("added"));
@@ -23398,9 +23427,15 @@ ${suffix}`;
           saveBtn.style.gridColumn = "1/-1";
           saveBtn.textContent = "\u{1F4CB} " + (getLang() === "ar" ? "\u0627\u062D\u0641\u0638\u0647\u0627 \u0643\u0642\u0627\u0626\u0645\u0629 \u0642\u0631\u0627\u0621\u0629 (\u0643\u0644 \u0627\u0644\u0644\u064A \u0638\u0627\u0647\u0631)" : "Save as reading list (everything loaded)");
           saveBtn.onclick = () => {
-            const l = createList(title.replace(/^[^ ]+ /, "").split(" \xB7 ")[0], "Open Library");
-            all.forEach((it) => {
-              const bk = saveToMyLibrary({ title: it.title, author: it.author, format: "web", cover: it.cover, source: "openlibrary", subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || "", year: it.year || "" });
+            const books = all.map((it) => ({ title: it.title, author: it.author, format: "web", cover: it.cover, source: "openlibrary", subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || "", year: it.year || "" }));
+            const listTitle = title.replace(/^[^ ]+ /, "").split(" \xB7 ")[0];
+            if (!isLoggedIn()) {
+              openLoginModal({ kind: "save-list", title: listTitle, books });
+              return;
+            }
+            const l = createList(listTitle, "Open Library");
+            books.forEach((b) => {
+              const bk = saveToMyLibrary(b);
               listToggleBook(l.id, bk.id);
             });
             toast(t("added"));
@@ -23739,6 +23774,545 @@ ${suffix}`;
       return L;
     }
   }
+
+  // src/media-overlay.js
+  var MO_ACTIVE_CLASS = "-epub-media-overlay-active";
+  var MO_SEEKABLE_CLASS = "mo-seekable";
+  function parseClockValue(v) {
+    if (v == null) return null;
+    let s = String(v).trim();
+    if (!s) return null;
+    if (s.toLowerCase().startsWith("npt=")) s = s.slice(4);
+    let m = /^([0-9]+):([0-9]{1,2}):([0-9]{1,2}(?:\.[0-9]+)?)$/.exec(s);
+    if (m) return +m[1] * 3600 + +m[2] * 60 + parseFloat(m[3]);
+    m = /^([0-9]{1,2}):([0-9]{1,2}(?:\.[0-9]+)?)$/.exec(s);
+    if (m) return +m[1] * 60 + parseFloat(m[2]);
+    m = /^([0-9]+(?:\.[0-9]+)?)s?$/.exec(s);
+    if (m) return parseFloat(m[1]);
+    return null;
+  }
+  function formatMoTime(sec) {
+    if (sec == null || !isFinite(sec) || sec < 0) sec = 0;
+    const s = Math.floor(sec);
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+    const mm = h ? String(m).padStart(2, "0") : String(m);
+    return (h ? h + ":" : "") + mm + ":" + String(r).padStart(2, "0");
+  }
+  function safeDecode(s) {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  }
+  function dirOf(p) {
+    const i = p.lastIndexOf("/");
+    return i < 0 ? "" : p.slice(0, i + 1);
+  }
+  function resolveZipPath(baseDir, href) {
+    let rel = String(href || "").split("#")[0].split("?")[0];
+    if (!rel) return "";
+    if (rel.startsWith("/")) rel = rel.slice(1);
+    else if (baseDir) rel = baseDir + rel;
+    const out = [];
+    for (const seg of rel.split("/")) {
+      if (!seg || seg === ".") continue;
+      if (seg === "..") {
+        out.pop();
+        continue;
+      }
+      out.push(safeDecode(seg));
+    }
+    return out.join("/");
+  }
+  function normalizeZipPath(p) {
+    return resolveZipPath("", p);
+  }
+  function splitFragment(src) {
+    const i = String(src || "").indexOf("#");
+    return i < 0 ? [src || "", ""] : [src.slice(0, i), safeDecode(src.slice(i + 1))];
+  }
+  var AUDIO_MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg", wav: "audio/wav", flac: "audio/flac" };
+  function parseOpf(opfText, opfDir) {
+    const doc = new DOMParser().parseFromString(opfText, "application/xml");
+    const items = /* @__PURE__ */ new Map();
+    for (const it of doc.getElementsByTagName("item")) {
+      const id = it.getAttribute("id");
+      const href = it.getAttribute("href") || "";
+      if (!id || !href) continue;
+      items.set(id, {
+        id,
+        href: resolveZipPath(opfDir, href),
+        mediaOverlay: it.getAttribute("media-overlay") || "",
+        mediaType: it.getAttribute("media-type") || ""
+      });
+    }
+    let totalDuration = null;
+    const durationsByItem = /* @__PURE__ */ new Map();
+    for (const meta3 of doc.getElementsByTagName("meta")) {
+      if ((meta3.getAttribute("property") || "") !== "media:duration") continue;
+      const d = parseClockValue((meta3.textContent || "").trim());
+      if (d == null) continue;
+      const refines = (meta3.getAttribute("refines") || "").replace(/^#/, "");
+      if (refines) durationsByItem.set(refines, d);
+      else totalDuration = d;
+    }
+    const overlaysByXhtml = /* @__PURE__ */ new Map();
+    for (const it of items.values()) {
+      if (!it.mediaOverlay) continue;
+      const smilItem = items.get(it.mediaOverlay);
+      const smilPath = smilItem ? smilItem.href : resolveZipPath(opfDir, it.mediaOverlay);
+      const smilItemId = smilItem ? smilItem.id : "";
+      overlaysByXhtml.set(it.href, {
+        smilPath,
+        smilDir: dirOf(smilPath),
+        itemId: it.id,
+        duration: durationsByItem.get(smilItemId) || null
+      });
+    }
+    return { overlaysByXhtml, totalDuration };
+  }
+  function parseSmil(smilText, smilDir) {
+    const doc = new DOMParser().parseFromString(smilText, "application/xml");
+    const pars = [];
+    for (const parEl of doc.getElementsByTagName("par")) {
+      const textEl = parEl.getElementsByTagName("text")[0];
+      const audioEl = parEl.getElementsByTagName("audio")[0];
+      if (!textEl || !audioEl) continue;
+      const [textPath, textFrag] = splitFragment(textEl.getAttribute("src") || "");
+      const [audioPathRaw, audioFrag] = splitFragment(audioEl.getAttribute("src") || "");
+      let begin = parseClockValue(audioEl.getAttribute("clipBegin"));
+      let end = parseClockValue(audioEl.getAttribute("clipEnd"));
+      if (begin == null && audioFrag) {
+        const m = /^t=([0-9:.]+)(?:,([0-9:.]+))?$/.exec(audioFrag);
+        if (m) {
+          begin = parseClockValue(m[1]);
+          if (end == null && m[2]) end = parseClockValue(m[2]);
+        }
+      }
+      if (begin == null) begin = 0;
+      pars.push({
+        textHref: resolveZipPath(smilDir, textPath),
+        textId: textFrag || "",
+        audioPath: resolveZipPath(smilDir, audioPathRaw),
+        begin,
+        end
+      });
+    }
+    for (let i = 0; i < pars.length; i++) {
+      if (pars[i].end == null) {
+        const next2 = pars.slice(i + 1).find((p) => p.audioPath === pars[i].audioPath);
+        if (next2) pars[i].end = next2.begin;
+      }
+    }
+    const duration = pars.reduce((m, p) => Math.max(m, p.end || 0), 0) || null;
+    return { pars, duration };
+  }
+  var MediaOverlayPlayer = class {
+    /* opts: { onState(state), onTime(currentSec, durationSec), onNavigate(cfi) }
+       state: { hasOverlay, playing, chapterDuration, totalDuration } */
+    constructor(opts) {
+      this.opts = opts || {};
+      this.audio = new Audio();
+      this.audio.preload = "auto";
+      this.audio.addEventListener("timeupdate", () => this._onTimeUpdate());
+      this.audio.addEventListener("ended", () => this._onAudioEnded());
+      this.audio.addEventListener("loadedmetadata", () => this._applyPendingSeek());
+      this.audio.addEventListener("error", () => {
+        if (this._currentAudioUrl) console.warn("media overlay: audio error", this._currentAudioUrl);
+      });
+      this.zip = null;
+      this.overlaysByXhtml = /* @__PURE__ */ new Map();
+      this.totalDuration = null;
+      this.pars = [];
+      this._parById = /* @__PURE__ */ new Map();
+      this.currentXhtml = "";
+      this.currentDoc = null;
+      this.currentContents = null;
+      this.currentPar = null;
+      this.activeEl = null;
+      this.chapterDuration = null;
+      this.playing = false;
+      this._currentAudioUrl = null;
+      this._pendingSeek = null;
+      this._chapterToken = 0;
+      this._smilCache = /* @__PURE__ */ new Map();
+      this._audioUrlCache = /* @__PURE__ */ new Map();
+      this._attachedDocs = /* @__PURE__ */ new Set();
+    }
+    /* ---- book load ---- */
+    async loadFromBlob(blob) {
+      if (typeof JSZip === "undefined") {
+        console.warn("media overlay: JSZip not available");
+        return false;
+      }
+      try {
+        this.zip = await JSZip.loadAsync(await blob.arrayBuffer());
+        const container = await this.zip.file("META-INF/container.xml").async("text");
+        const m = /full-path="([^"]+)"/.exec(container);
+        const opfPath = m ? m[1] : "OEBPS/content.opf";
+        const opfFile = this.zip.file(opfPath);
+        if (!opfFile) return false;
+        const opfText = await opfFile.async("text");
+        const opfDir = dirOf(opfPath);
+        const parsed = parseOpf(opfText, opfDir);
+        this.overlaysByXhtml = parsed.overlaysByXhtml;
+        this.totalDuration = parsed.totalDuration;
+        return this.overlaysByXhtml.size > 0;
+      } catch (e) {
+        console.warn("media overlay: OPF parse failed", e);
+        this.overlaysByXhtml = /* @__PURE__ */ new Map();
+        return false;
+      }
+    }
+    get hasOverlays() {
+      return this.overlaysByXhtml.size > 0;
+    }
+    /* ---- chapter handling (called by reader.js on 'rendered' / 'relocated') ---- */
+    async setChapter(xhtmlHref, doc, contents) {
+      const href = normalizeZipPath(xhtmlHref || "");
+      const token = ++this._chapterToken;
+      const sameChapter = !!href && href === this.currentXhtml;
+      this.currentDoc = doc || null;
+      this.currentContents = contents || null;
+      if (doc) this.attachDocument(doc);
+      if (!href || !this.overlaysByXhtml.has(href)) {
+        this._stopAudio();
+        this.currentXhtml = href;
+        this.pars = [];
+        this._parById = /* @__PURE__ */ new Map();
+        this.chapterDuration = null;
+        this._emitState({ hasOverlay: false, playing: false });
+        return;
+      }
+      if (sameChapter) {
+        this._markSeekable();
+        this._applyHighlightForTime(this.audio.currentTime || 0);
+        return;
+      }
+      const wasPlaying = this.playing;
+      this._stopAudio();
+      this.currentXhtml = href;
+      const info4 = this.overlaysByXhtml.get(href);
+      let smil = this._smilCache.get(href);
+      if (!smil) {
+        try {
+          const entry = this.zip && this.zip.file(info4.smilPath);
+          if (!entry) throw new Error("SMIL missing in zip: " + info4.smilPath);
+          smil = parseSmil(await entry.async("text"), info4.smilDir);
+        } catch (e) {
+          console.warn("media overlay: SMIL load failed", e);
+          smil = { pars: [], duration: null };
+        }
+        this._smilCache.set(href, smil);
+      }
+      if (token !== this._chapterToken) return;
+      this.pars = smil.pars || [];
+      this._parById = /* @__PURE__ */ new Map();
+      for (const p of this.pars) if (p.textId) this._parById.set(p.textId, p);
+      this.chapterDuration = info4.duration || smil.duration || this._parsEnd();
+      this._markSeekable();
+      this._emitState({ hasOverlay: this.pars.length > 0, playing: false, chapterDuration: this.chapterDuration });
+      if (wasPlaying && this.pars.length) this.play();
+    }
+    /* ---- per-document wiring (called by reader.js from wireContents) ---- */
+    attachDocument(doc) {
+      if (!doc || doc.__moWired) return;
+      doc.__moWired = 1;
+      doc.addEventListener("click", (ev) => this._onDocClick(ev, doc));
+      this._attachedDocs.add(doc);
+      this._markSeekable(doc);
+    }
+    _onDocClick(ev, doc) {
+      if (!this.pars.length || !this.currentDoc || doc !== this.currentDoc) return;
+      if (ev.target && ev.target.closest && ev.target.closest("a,button,input,img,figure")) return;
+      try {
+        const sel = doc.getSelection && doc.getSelection();
+        if (sel && sel.toString().trim()) return;
+      } catch {
+      }
+      let el = ev.target;
+      while (el && el !== doc.body && el !== doc.documentElement) {
+        if (el.id && this._parById.has(el.id)) {
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          ev.preventDefault();
+          this.seekToPar(this._parById.get(el.id));
+          return;
+        }
+        el = el.parentElement;
+      }
+    }
+    /* ---- playback ---- */
+    async play() {
+      if (!this.pars.length) return false;
+      if (this.playing && !this.audio.paused) return true;
+      this.playing = true;
+      this._emitState({ playing: true });
+      const par = this.currentPar || this._parAt(this.audio.currentTime || 0) || this.pars[0];
+      await this._playPar(par);
+      return true;
+    }
+    pause() {
+      if (!this.playing && this.audio.paused) return;
+      this.playing = false;
+      try {
+        this.audio.pause();
+      } catch {
+      }
+      this._emitState({ playing: false });
+    }
+    toggle() {
+      if (this.playing) this.pause();
+      else this.play();
+    }
+    /* Tapping a sentence: jump the audio to that par's clipBegin and resume. */
+    async seekToPar(par) {
+      if (!par) return;
+      this.playing = true;
+      this._emitState({ playing: true });
+      await this._playPar(par);
+    }
+    stop() {
+      this._stopAudio();
+      this._emitState({ playing: false });
+    }
+    destroy() {
+      this._chapterToken++;
+      this.playing = false;
+      try {
+        this.audio.pause();
+      } catch {
+      }
+      try {
+        this.audio.removeAttribute("src");
+        this.audio.load();
+      } catch {
+      }
+      this._clearHighlight();
+      for (const doc of this._attachedDocs) {
+        try {
+          doc.querySelectorAll("." + MO_SEEKABLE_CLASS).forEach((el) => el.classList.remove(MO_SEEKABLE_CLASS));
+        } catch {
+        }
+      }
+      this._attachedDocs.clear();
+      for (const url of this._audioUrlCache.values()) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+        }
+      }
+      this._audioUrlCache.clear();
+      this.pars = [];
+      this._parById = /* @__PURE__ */ new Map();
+      this.currentDoc = null;
+      this.currentContents = null;
+      this.currentPar = null;
+    }
+    /* ---- internals ---- */
+    _stopAudio() {
+      this.playing = false;
+      try {
+        this.audio.pause();
+      } catch {
+      }
+      this._clearHighlight();
+      this.currentPar = null;
+    }
+    _parsEnd() {
+      const end = this.pars.reduce((m, p) => Math.max(m, p.end || 0), 0);
+      return end || null;
+    }
+    _parAt(t2) {
+      for (const p of this.pars) {
+        const end = p.end == null ? Infinity : p.end;
+        if (t2 >= p.begin && t2 < end) return p;
+      }
+      return null;
+    }
+    _nextPar(par) {
+      const i = this.pars.indexOf(par);
+      return i >= 0 && i + 1 < this.pars.length ? this.pars[i + 1] : null;
+    }
+    async _audioUrlFor(par) {
+      if (this._audioUrlCache.has(par.audioPath)) return this._audioUrlCache.get(par.audioPath);
+      const entry = this.zip && this.zip.file(par.audioPath);
+      if (!entry) throw new Error("audio missing in zip: " + par.audioPath);
+      let blob = await entry.async("blob");
+      const ext = (par.audioPath.split(".").pop() || "").toLowerCase();
+      if (AUDIO_MIME[ext] && blob.type !== AUDIO_MIME[ext]) blob = new Blob([blob], { type: AUDIO_MIME[ext] });
+      const url = URL.createObjectURL(blob);
+      this._audioUrlCache.set(par.audioPath, url);
+      return url;
+    }
+    async _playPar(par) {
+      if (!par) return;
+      this.currentPar = par;
+      try {
+        const url = await this._audioUrlFor(par);
+        if (url !== this._currentAudioUrl) {
+          this._currentAudioUrl = url;
+          this._pendingSeek = par.begin;
+          this.audio.src = url;
+        } else {
+          this.audio.currentTime = par.begin;
+        }
+      } catch (e) {
+        console.warn("media overlay: audio load failed", e);
+        this.playing = false;
+        this._emitState({ playing: false });
+        return;
+      }
+      this._setActiveElement(par);
+      this._emitTime(par.begin);
+      if (this.playing) {
+        try {
+          await this.audio.play();
+        } catch (e) {
+          console.warn("media overlay: play rejected", e);
+        }
+      }
+    }
+    _applyPendingSeek() {
+      if (this._pendingSeek == null) return;
+      try {
+        this.audio.currentTime = this._pendingSeek;
+      } catch {
+      }
+      this._pendingSeek = null;
+      if (this.playing) this.audio.play().catch(() => {
+      });
+    }
+    _onTimeUpdate() {
+      const t2 = this.audio.currentTime || 0;
+      this._emitTime(t2);
+      this._syncToTime(t2);
+    }
+    _syncToTime(t2) {
+      if (!this.pars.length) return;
+      const par = this._parAt(t2);
+      if (par) {
+        if (par !== this.currentPar) this._activatePar(par);
+        else this._ensureHighlight(par);
+        return;
+      }
+      const cur = this.currentPar;
+      if (cur && cur.end != null && t2 >= cur.end) {
+        const next2 = this._nextPar(cur);
+        if (next2 && this.playing) this._playPar(next2);
+        else if (next2) this._activatePar(next2);
+        else this._finishChapter();
+      }
+    }
+    /* The active par changed while the audio keeps playing in the same file:
+       only the highlight moves (no seek). A different file is handled by
+       _playPar when the time crosses into it. */
+    _activatePar(par) {
+      const prevPath = this.currentPar ? this.currentPar.audioPath : null;
+      if (par.audioPath && prevPath !== null && par.audioPath !== prevPath) {
+        if (this.playing) this._playPar(par);
+        else this._setActiveElement(par);
+        return;
+      }
+      this._setActiveElement(par);
+    }
+    _ensureHighlight(par) {
+      if (this.currentPar === par && this.activeEl && this.activeEl.isConnected) return;
+      this._setActiveElement(par);
+    }
+    _applyHighlightForTime(t2) {
+      const par = this._parAt(t2);
+      if (par) this._setActiveElement(par);
+      else this._clearHighlight();
+    }
+    _setActiveElement(par) {
+      this._clearHighlight();
+      this.currentPar = par;
+      const doc = this.currentDoc;
+      if (!doc || !par.textId) return;
+      const el = doc.getElementById(par.textId);
+      this.activeEl = el || null;
+      if (el) {
+        el.classList.add(MO_ACTIVE_CLASS);
+        this._ensureVisible(el);
+      }
+    }
+    _clearHighlight() {
+      if (this.activeEl) {
+        try {
+          this.activeEl.classList.remove(MO_ACTIVE_CLASS);
+        } catch {
+        }
+        this.activeEl = null;
+      }
+    }
+    _ensureVisible(el) {
+      try {
+        const doc = this.currentDoc;
+        if (!doc) return;
+        const r = el.getBoundingClientRect();
+        const vw = doc.documentElement.clientWidth, vh = doc.documentElement.clientHeight;
+        if (r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw) return;
+        if (this.currentContents && typeof this.currentContents.cfiFromNode === "function" && this.opts.onNavigate) {
+          const cfi = this.currentContents.cfiFromNode(el);
+          if (cfi) {
+            this.opts.onNavigate(cfi);
+            return;
+          }
+        }
+        el.scrollIntoView({ block: "nearest" });
+      } catch {
+      }
+    }
+    _onAudioEnded() {
+      if (!this.pars.length) return;
+      const next2 = this.currentPar ? this._nextPar(this.currentPar) : this.pars[0];
+      if (next2 && this.playing) this._playPar(next2);
+      else this._finishChapter();
+    }
+    _finishChapter() {
+      this.playing = false;
+      this._clearHighlight();
+      this.currentPar = null;
+      this._emitState({ playing: false });
+      this._emitTime(this.audio.currentTime || 0);
+    }
+    _markSeekable(doc) {
+      const d = doc || this.currentDoc;
+      if (!d) return;
+      try {
+        d.querySelectorAll("." + MO_SEEKABLE_CLASS).forEach((el) => el.classList.remove(MO_SEEKABLE_CLASS));
+        for (const p of this.pars) {
+          if (!p.textId) continue;
+          const el = d.getElementById(p.textId);
+          if (el) el.classList.add(MO_SEEKABLE_CLASS);
+        }
+      } catch {
+      }
+    }
+    _emitState(patch) {
+      if (!this.opts.onState) return;
+      try {
+        this.opts.onState({
+          hasOverlay: this.pars.length > 0,
+          playing: this.playing,
+          chapterDuration: this.chapterDuration,
+          totalDuration: this.totalDuration,
+          ...patch || {}
+        });
+      } catch {
+      }
+    }
+    _emitTime(current) {
+      if (!this.opts.onTime) return;
+      try {
+        const dur = this.chapterDuration || (isFinite(this.audio.duration) ? this.audio.duration : 0) || 0;
+        this.opts.onTime(current || 0, dur);
+      } catch {
+      }
+    }
+  };
 
   // src/reader.js
   var $4 = (s, r = document) => r.querySelector(s);
@@ -24115,7 +24689,8 @@ ${suffix}`;
       ttsActive: false,
       locationsReady: false,
       selAt: 0,
-      timer: null
+      timer: null,
+      mo: null
     };
     R.timer = setInterval(() => {
       if (!R || document.hidden || $4("#readerOverlay").classList.contains("hidden")) return;
@@ -24126,6 +24701,7 @@ ${suffix}`;
     bindChrome();
     bindSlider();
     applyLayout(false);
+    resetMoUi();
     if (book.format === "web" || !book.fileKey) {
       renderWebRef(book);
       return;
@@ -24170,6 +24746,7 @@ ${suffix}`;
           console.warn("font inject failed", e);
         }
         placeEpubImages(c);
+        if (R && R.mo) R.mo.attachDocument(d);
         d.addEventListener("mousedown", () => window.__qariCloseFloating && window.__qariCloseFloating({}));
         d.addEventListener("touchstart", () => window.__qariCloseFloating && window.__qariCloseFloating({}), { passive: true });
         d.addEventListener("click", (ev) => {
@@ -24193,12 +24770,14 @@ ${suffix}`;
     });
     await rendition.display(book.location || void 0);
     applyEpubTheme();
+    await initMediaOverlay(blob);
     rendition.on("rendered", () => {
       applyEpubTheme();
       try {
         R.rendition.getContents().forEach(wireContents);
       } catch {
       }
+      syncMoChapter();
     });
     const genLocations = () => epub.locations.generate(1200).then(() => {
       if (R && R.epub === epub) {
@@ -24210,10 +24789,12 @@ ${suffix}`;
     if ("requestIdleCallback" in window) requestIdleCallback(genLocations, { timeout: 9e3 });
     else setTimeout(genLocations, 2500);
     updateProgress();
+    syncMoChapter();
     rendition.on("relocated", () => {
       R.pagesTurned++;
       savePosition();
       updateProgress();
+      syncMoChapter();
       if (R.ttsActive) speakCurrent();
     });
     rendition.on("selected", (cfiRange, contents) => {
@@ -24261,13 +24842,102 @@ ${suffix}`;
         padding: layoutMode() === "phone" ? "0 4px" : layoutMode() === "tablet" ? "0 16px" : "0 8px"
       },
       p: { "margin-bottom": "0.7em" },
-      img: { "max-width": "100%" }
+      img: { "max-width": "100%" },
+      // EPUB 3 Media Overlays: the active sentence. The same rule lives in
+      // css/styles.css for the outer document; this one reaches the iframe.
+      ["." + MO_ACTIVE_CLASS]: {
+        background: "rgba(255, 213, 74, 0.45) !important",
+        "border-radius": "0.2em",
+        "box-decoration-break": "clone",
+        "-webkit-box-decoration-break": "clone"
+      },
+      ".mo-seekable": { cursor: "pointer" }
     };
     try {
       R.rendition.themes.register("qari", theme);
       R.rendition.themes.select("qari");
     } catch (e) {
     }
+  }
+  async function initMediaOverlay(blob) {
+    try {
+      const mo = new MediaOverlayPlayer({
+        onState: (st) => updateMoUi(st),
+        onTime: (cur, dur) => updateMoTime(cur, dur),
+        onNavigate: (cfi) => {
+          try {
+            R.rendition && R.rendition.display(cfi);
+          } catch {
+          }
+        }
+      });
+      const hasMo = await mo.loadFromBlob(blob);
+      if (!hasMo) {
+        mo.destroy();
+        return;
+      }
+      R.mo = mo;
+      syncMoChapter();
+    } catch (e) {
+      console.warn("media overlay init failed", e);
+      R.mo = null;
+    }
+  }
+  function syncMoChapter() {
+    if (!R || !R.mo || !R.rendition) return;
+    let loc = null;
+    try {
+      loc = R.rendition.currentLocation();
+    } catch {
+    }
+    let href = loc && loc.start && loc.start.href || "";
+    let contents = null;
+    try {
+      const all = R.rendition.getContents() || [];
+      if (all.length) {
+        contents = all[0];
+        if (loc && loc.start && typeof loc.start.index === "number") {
+          const hit = all.find((c) => c.sectionIndex === loc.start.index);
+          if (hit) contents = hit;
+        }
+      }
+    } catch {
+    }
+    if (!href && contents) {
+      try {
+        const sec = R.epub.spine.get(contents.sectionIndex);
+        href = sec && sec.href || "";
+      } catch {
+      }
+    }
+    R.mo.setChapter(href, contents ? contents.document : null, contents);
+  }
+  function resetMoUi() {
+    const btn = $4("#moBtn"), time = $4("#moTime");
+    if (btn) {
+      btn.style.display = "none";
+      btn.textContent = "\u25B6";
+    }
+    if (time) {
+      time.style.display = "none";
+      time.textContent = "";
+    }
+  }
+  function updateMoUi(st) {
+    const btn = $4("#moBtn"), time = $4("#moTime");
+    if (!btn || !time || !R || !R.mo) return;
+    const show = !!(st && st.hasOverlay);
+    btn.style.display = show ? "" : "none";
+    time.style.display = show ? "" : "none";
+    if (!show) return;
+    btn.textContent = st.playing ? "\u23F8" : "\u25B6";
+    btn.title = (st.playing ? "Pause audio" : "Play audio") + (st.totalDuration ? " \xB7 " + formatMoTime(st.totalDuration) + " total" : "");
+    time.textContent = formatMoTime(0) + (st.chapterDuration ? " / " + formatMoTime(st.chapterDuration) : "");
+  }
+  function updateMoTime(cur, dur) {
+    const time = $4("#moTime");
+    if (!time || time.style.display === "none") return;
+    time.textContent = formatMoTime(cur) + (dur ? " / " + formatMoTime(dur) : "");
   }
   async function openPdf(blob, book) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = "js/vendor/pdf.worker.min.js";
@@ -24618,6 +25288,7 @@ ${suffix}`;
       $4("#ttsBtn").style.color = "";
       toast(t("stop"));
     } else {
+      if (R.mo) R.mo.pause();
       R.ttsActive = true;
       $4("#ttsBtn").style.color = "var(--accent)";
       toast(t("listening"));
@@ -24648,6 +25319,26 @@ ${suffix}`;
     });
     $4("#readerClose").onclick = closeReader;
     $4("#ttsBtn").onclick = toggleTts;
+    if (!$4("#moBtn")) {
+      const actions = $4("#readerActions");
+      const btn = document.createElement("button");
+      btn.id = "moBtn";
+      btn.className = "icon-btn";
+      btn.textContent = "\u25B6";
+      btn.title = "Play audio";
+      btn.style.display = "none";
+      btn.onclick = () => {
+        if (!R || !R.mo) return;
+        if (R.ttsActive) toggleTts();
+        R.mo.toggle();
+      };
+      const time = document.createElement("span");
+      time.id = "moTime";
+      time.className = "mo-time";
+      time.style.display = "none";
+      actions.insertBefore(btn, $4("#ttsBtn"));
+      actions.insertBefore(time, $4("#ttsBtn"));
+    }
     $4("#tocBtn").onclick = () => {
       const p = $4("#readerPanel");
       if (!p.classList.contains("hidden") && p.dataset.kind === "toc") {
@@ -24882,6 +25573,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       R.ttsActive = false;
       speechSynthesis.cancel();
     }
+    try {
+      R.mo && R.mo.destroy();
+    } catch {
+    }
     const pn = $4("#readerPanel");
     if (pn && pn._voiceOff) {
       pn._voiceOff();
@@ -24905,6 +25600,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     } catch {
     }
     R = null;
+    resetMoUi();
     $4("#readerStage").innerHTML = "";
     $4("#readerOverlay").classList.add("hidden");
     document.body.style.overflow = "";
@@ -25318,6 +26014,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       else redraw();
     };
     $6("#ratingHost", view).appendChild(stars(lib ? lib.rating : 0, true, (v) => {
+      if (!requireLogin()) return;
       const c = !lib;
       need();
       updateBook(lib.id, { rating: v });
@@ -25331,23 +26028,28 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     };
     const ab2 = $6("#addLibBtn", view);
     if (ab2) ab2.onclick = () => {
+      if (!requireLogin()) return;
       need();
       after(true);
     };
     $6("#favBtn", view).onclick = () => {
+      if (!requireLogin()) return;
       const c = !lib;
       need();
       const on = toggleFavorite(lib.id);
       toast(on ? "\u2764 " + tr("\u0627\u062A\u0636\u0627\u0641 \u0644\u0644\u0645\u0641\u0636\u0644\u0629", "Added to favorites") : tr("\u0627\u062A\u0634\u0627\u0644 \u0645\u0646 \u0627\u0644\u0645\u0641\u0636\u0644\u0629", "Removed from favorites"));
       after(c);
     };
-    $6("#listsBtn", view).onclick = () => openListsPicker(() => {
-      const c = !lib;
-      need();
-      return { lib, created: c };
-    }, () => lib, () => {
-      if (lib) redraw();
-    });
+    $6("#listsBtn", view).onclick = () => {
+      if (!requireLogin()) return;
+      openListsPicker(() => {
+        const c = !lib;
+        need();
+        return { lib, created: c };
+      }, () => lib, () => {
+        if (lib) redraw();
+      });
+    };
     const sel = $6("#shelfSel", view);
     if (sel) sel.onchange = (e) => {
       const v = e.target.value;
@@ -25414,6 +26116,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     $6("#cmAdd", view).onclick = () => {
       const text = $6("#cmText", view).value.trim();
       if (!text) return;
+      if (!requireLogin()) return;
       const c = !lib;
       need();
       addComment({ bookId: lib.id, chapter: $6("#cmChapter", view).value.trim(), author: tr("\u0623\u0646\u0627", "Me"), text, origin: "me" });
@@ -26599,7 +27302,9 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
         <button id="acSyncNow" class="btn btn-primary">${ar2 ? "\u0632\u0627\u0645\u0646 \u0627\u0644\u0622\u0646" : "Sync now"}</button>
         <button id="acLogout" class="btn btn-danger">${t("logout")}</button>
+        ${isAdmin() ? `<button id="acAdminLink" class="btn">\u{1F451} ${ar2 ? "\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645\u064A\u0646" : "User management"}</button>` : ""}
       </div>
+      <div class="muted" style="margin-top:1rem;font-size:.8rem">Qari v${APP_VERSION}</div>
     </div>
     <div id="adminBox" style="margin-top:1rem"></div>`;
     const nameSave = $8("#acNameSave", view);
@@ -26620,6 +27325,11 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       await signOut();
       toast(ar2 ? "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C" : "Logged out");
       renderAccount(view);
+    };
+    const adminLink = $8("#acAdminLink", view);
+    if (adminLink) adminLink.onclick = () => {
+      const box = $8("#adminBox", view);
+      if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
     };
     if (isAdmin()) drawAdminBox(view);
   }
@@ -26654,9 +27364,20 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
           </div>`;
           row.querySelector('[data-act="role"]').onclick = async (ev) => {
             const b = ev.currentTarget;
+            const me = getUser();
+            const demoting = u.role === "admin";
+            if (demoting && me && u.id === me.id) {
+              toast("\u26A0 " + (ar2 ? "\u0645\u064A\u0646\u0641\u0639\u0634 \u062A\u0644\u063A\u064A \u0627\u0644\u0623\u062F\u0645\u0646 \u0628\u062A\u0627\u0639\u0643 \u0627\u0646\u062A \u2014 \u0644\u0627\u0632\u0645 \u064A\u0641\u0636\u0644 \u0623\u062F\u0645\u0646 \u0648\u0627\u062D\u062F \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" : "You can't remove your own admin role \u2014 at least one admin must remain"), 4e3);
+              return;
+            }
+            if (demoting && users.filter((x) => x.role === "admin").length <= 1) {
+              toast("\u26A0 " + (ar2 ? "\u062F\u0647 \u0622\u062E\u0631 \u0623\u062F\u0645\u0646 \u2014 \u0631\u0642\u0651\u064A \u062D\u062F \u062A\u0627\u0646\u064A \u0627\u0644\u0623\u0648\u0644 \u0642\u0628\u0644 \u0645\u0627 \u062A\u0644\u063A\u064A \u0627\u0644\u0623\u062F\u0645\u0646 \u062F\u0647" : "This is the last admin \u2014 promote someone else first"), 4e3);
+              return;
+            }
+            if (demoting && !confirm(ar2 ? "\u062A\u0644\u063A\u064A \u0627\u0644\u0623\u062F\u0645\u0646 \u0644\u0640 " + (u.email || "") + "\u061F" : "Remove admin from " + (u.email || "") + "?")) return;
             b.disabled = true;
             try {
-              await setUserRole(u.id, u.role === "admin" ? "user" : "admin");
+              await setUserRole(u.id, demoting ? "user" : "admin");
               toast("\u2713");
               await paint();
             } catch (e) {
@@ -26687,6 +27408,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
+  var APP_VERSION = "1.6.0";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -26891,7 +27613,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       location.hash = "#/";
       return;
     }
-    if ((name === "shelves" || name === "lists" || name === "stats") && !isLoggedIn()) {
+    if ((name === "shelves" || name === "lists" || name === "stats" || name === "community") && !isLoggedIn()) {
       location.hash = "#/account";
       return;
     }
@@ -26923,9 +27645,15 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     link.textContent = isLoggedIn() ? getLang() === "ar" ? "\u062E\u0631\u0648\u062C" : "Sign out" : getLang() === "ar" ? "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644" : "Sign in";
     updatePrivateNavVisibility();
   }
+  function requireLogin() {
+    if (isLoggedIn()) return true;
+    toast(t("loginRequired"));
+    location.hash = "#/account";
+    return false;
+  }
   function updatePrivateNavVisibility() {
     const loggedIn = isLoggedIn();
-    ["shelves", "lists", "stats"].forEach((r) => {
+    ["shelves", "lists", "stats", "community"].forEach((r) => {
       const link = document.querySelector(`#mainnav a[data-route="${r}"]`);
       if (link) link.style.display = loggedIn ? "" : "none";
     });
@@ -27008,6 +27736,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     </div>`;
     el.querySelector(".pub-save-btn").onclick = (ev) => {
       ev.stopPropagation();
+      if (!requireLogin()) return;
       saveToMyLibrary(pb);
       ev.currentTarget.textContent = "\u2713 " + t("inMyLibrary");
       toast(t("added"));
@@ -27165,7 +27894,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const s = getState().settings;
     view.innerHTML = `
     <div class="view-head"><h1>${t("settings")}</h1></div>
-    <div class="muted" style="font-size:.8rem;margin-bottom:.5rem">Qari v1.5.6</div>
+    <div class="muted" style="font-size:.8rem;margin-bottom:.5rem">Qari v${APP_VERSION}</div>
     <div class="stat-card" style="max-width:520px">
       <div class="set-row"><span>${t("language")}</span>
         <div class="seg"><button data-lang="ar" class="${s.lang === "ar" ? "active" : ""}">\u0627\u0644\u0639\u0631\u0628\u064A\u0629</button><button data-lang="en" class="${s.lang === "en" ? "active" : ""}">English</button></div></div>
@@ -27407,6 +28136,53 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     renderCommunity(view);
     bindCommunity(view);
   }
+  var PENDING_LOGIN_KEY = "qari.pendingLoginAction";
+  var pendingLoginDesc = null;
+  function openLoginModal(desc) {
+    pendingLoginDesc = desc || null;
+    try {
+      if (desc) sessionStorage.setItem(PENDING_LOGIN_KEY, JSON.stringify(desc));
+    } catch {
+    }
+    const m = $9("#loginModal");
+    if (!m) return;
+    const err = $9("#lmErr", m);
+    if (err) err.textContent = "";
+    m.classList.remove("hidden");
+  }
+  function closeLoginModal() {
+    const m = $9("#loginModal");
+    if (m) m.classList.add("hidden");
+  }
+  function runPendingLoginAction(desc) {
+    if (!desc) return;
+    if (desc.kind === "save-book") {
+      saveToMyLibrary(desc.book);
+      toast(t("added"));
+    } else if (desc.kind === "save-list") {
+      const l = createList(desc.title, "Open Library");
+      (desc.books || []).forEach((b) => {
+        const bk = saveToMyLibrary(b);
+        listToggleBook(l.id, bk.id);
+      });
+      toast(t("added"));
+      location.hash = "#/lists/" + l.id;
+    }
+  }
+  async function resumePendingLoginAction() {
+    let desc = null;
+    try {
+      desc = JSON.parse(sessionStorage.getItem(PENDING_LOGIN_KEY) || "null");
+    } catch {
+    }
+    if (!desc || !isLoggedIn()) return;
+    try {
+      sessionStorage.removeItem(PENDING_LOGIN_KEY);
+    } catch {
+    }
+    runPendingLoginAction(desc);
+    if (desc.kind === "save-book") route();
+  }
   function openAddModal() {
     if (!isAdmin()) return;
     const m = $9("#addModal");
@@ -27435,6 +28211,58 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
   function closeAddModal() {
     $9("#addModal").classList.add("hidden");
+    if (pendingPublish) hideCoverStep();
+  }
+  var pendingPublish = null;
+  function paintCoverPreview() {
+    const host = $9("#coverPreview");
+    if (!host) return;
+    const c = pendingPublish ? pendingPublish.cover : "";
+    host.innerHTML = c ? `<img src="${esc(c)}" alt="" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block">` : `<div style="width:100%;height:190px;border:1px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:2.5rem">\u{1F4D5}</div>`;
+  }
+  function showCoverStep(pending) {
+    pendingPublish = { ...pending, cover: pending.meta.cover || "" };
+    const m = $9("#addModal");
+    $9("#coverBookTitle", m).textContent = pending.meta.title || "?";
+    $9("#coverBookAuthor", m).textContent = pending.meta.author || "";
+    m.querySelector(".modal-head h2").textContent = t("coverStep");
+    m.querySelector(".modal-tabs").style.display = "none";
+    $9("#pane-file", m).classList.add("hidden");
+    $9("#pane-online", m).classList.add("hidden");
+    $9("#pane-cover", m).classList.remove("hidden");
+    paintCoverPreview();
+  }
+  function hideCoverStep() {
+    const m = $9("#addModal");
+    $9("#pane-cover", m).classList.add("hidden");
+    m.querySelector(".modal-tabs").style.display = "";
+    m.querySelector(".modal-head h2").textContent = t("addBook");
+    const origin = pendingPublish ? pendingPublish.origin : "file";
+    $$2(".modal-tabs .tab", m).forEach((x) => x.classList.toggle("active", x.dataset.tab === origin));
+    $9("#pane-file", m).classList.toggle("hidden", origin !== "file");
+    $9("#pane-online", m).classList.toggle("hidden", origin !== "online");
+    pendingPublish = null;
+  }
+  function downscaleCover(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 600 / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
+        const cv = document.createElement("canvas");
+        cv.width = w;
+        cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        res(cv.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        rej(new Error("bad image"));
+      };
+      img.src = url;
+    });
   }
   async function handleFile(file) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
@@ -27485,16 +28313,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
         console.warn("epub meta read failed", e);
       }
     }
-    try {
-      const categoryId = ($9("#pubCatSel") || {}).value || "";
-      const pb = await publishBook({ file, meta: meta3, format: ext, categoryId: categoryId || null });
-      saveToMyLibrary(pb, file);
-      toast(t("published"));
-      closeAddModal();
-      location.hash = "#/pub/" + pb.id;
-    } catch (e) {
-      toast("\u26A0 " + (e.message || e), 5e3);
-    }
+    const categoryId = ($9("#pubCatSel") || {}).value || "";
+    showCoverStep({ file, meta: meta3, format: ext, categoryId: categoryId || null, origin: "file" });
   }
   async function runOnlineSearch() {
     const q = $9("#onlineQuery").value.trim();
@@ -27517,23 +28337,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
             location.hash = "#/work/" + it.olKey;
           }
         };
-        row.querySelector("button").onclick = async (ev) => {
+        row.querySelector("button").onclick = (ev) => {
           ev.stopPropagation();
-          const btn = row.querySelector("button");
-          btn.disabled = true;
-          try {
-            const categoryId = ($9("#pubCatSel") || {}).value || "";
-            const pb = await publishBook({ file: null, meta: { title: it.title, author: it.author, cover: it.cover || "", subjects: it.subjects || [], isbn: it.isbn || "", olKey: it.olKey || "", year: it.year || "" }, format: "web", categoryId: categoryId || null });
-            saveToMyLibrary(pb);
-            btn.textContent = t("published");
-            setTimeout(() => {
-              closeAddModal();
-              location.hash = "#/pub/" + pb.id;
-            }, 500);
-          } catch (e) {
-            btn.disabled = false;
-            toast("\u26A0 " + (e.message || e), 5e3);
-          }
+          const categoryId = ($9("#pubCatSel") || {}).value || "";
+          showCoverStep({ file: null, meta: { title: it.title, author: it.author, cover: it.cover || "", subjects: it.subjects || [], isbn: it.isbn || "", olKey: it.olKey || "", year: it.year || "" }, format: "web", categoryId: categoryId || null, origin: "online" });
         };
         host.appendChild(row);
       });
@@ -27593,6 +28400,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     await initAuth();
     updateSettingsVisibility();
     updateAccountNav();
+    resumePendingLoginAction();
     const accLink = document.querySelector('#mainnav a[data-route="account"]');
     if (accLink) accLink.addEventListener("click", async (e) => {
       if (!isLoggedIn()) return;
@@ -27612,10 +28420,104 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       updateSettingsVisibility();
       updateAccountNav();
       const cur = location.hash.replace(/^#\/?/, "").split("/")[0];
-      if (!isLoggedIn() && ["shelves", "lists", "stats"].includes(cur) || !isAdmin() && cur === "settings") route();
+      if (!isLoggedIn() && ["shelves", "lists", "stats", "community"].includes(cur) || !isAdmin() && cur === "settings") route();
     });
     $9("#addBookBtn").onclick = openAddModal;
     $$2("#addModal .modal-close").forEach((b) => b.onclick = closeAddModal);
+    const lm = $9("#loginModal");
+    if (lm) {
+      $9("#lmClose").onclick = closeLoginModal;
+      lm.addEventListener("click", (e) => {
+        if (e.target.id === "loginModal") closeLoginModal();
+      });
+      $9("#lmSignup").onclick = () => {
+        closeLoginModal();
+        location.hash = "#/account";
+      };
+      $9("#lmGoogle").onclick = async () => {
+        try {
+          await signInWithGoogle();
+        } catch (e) {
+          const el = $9("#lmErr");
+          if (el) el.textContent = "\u26A0 " + (e.message || e);
+        }
+      };
+      $9("#lmLogin").onclick = async () => {
+        const email = $9("#lmEmail").value.trim(), pass = $9("#lmPass").value;
+        const el = $9("#lmErr");
+        if (el) el.textContent = "";
+        if (!email || !pass) return;
+        const btn = $9("#lmLogin");
+        btn.disabled = true;
+        try {
+          await signIn(email, pass);
+          const desc = pendingLoginDesc;
+          pendingLoginDesc = null;
+          try {
+            sessionStorage.removeItem(PENDING_LOGIN_KEY);
+          } catch {
+          }
+          closeLoginModal();
+          if (desc) {
+            runPendingLoginAction(desc);
+            if (desc.kind === "save-book") route();
+          }
+        } catch (e) {
+          if (el) el.textContent = "\u26A0 " + (e.message || e);
+        }
+        btn.disabled = false;
+      };
+      $9("#lmPass").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") $9("#lmLogin").click();
+      });
+    }
+    $9("#coverChangeBtn").onclick = () => $9("#coverInput").click();
+    $9("#coverInput").onchange = async (e) => {
+      const f = e.target.files[0];
+      e.target.value = "";
+      if (!f || !pendingPublish) return;
+      try {
+        pendingPublish.cover = await downscaleCover(f);
+        paintCoverPreview();
+      } catch {
+        toast("\u26A0 " + t("coverUrlInvalid"), 3500);
+      }
+    };
+    $9("#coverUrlBtn").onclick = () => {
+      if (!pendingPublish) return;
+      const cur = pendingPublish.cover && pendingPublish.cover.startsWith("http") ? pendingPublish.cover : "";
+      const url = prompt(t("coverUrlPh"), cur);
+      if (url == null) return;
+      const u = url.trim();
+      if (!/^https?:\/\//i.test(u)) {
+        toast("\u26A0 " + t("coverUrlInvalid"), 3500);
+        return;
+      }
+      pendingPublish.cover = u;
+      paintCoverPreview();
+    };
+    $9("#coverRemoveBtn").onclick = () => {
+      if (!pendingPublish) return;
+      pendingPublish.cover = "";
+      paintCoverPreview();
+    };
+    $9("#coverBackBtn").onclick = hideCoverStep;
+    $9("#coverPublishBtn").onclick = async () => {
+      if (!pendingPublish) return;
+      const btn = $9("#coverPublishBtn");
+      btn.disabled = true;
+      try {
+        const p = pendingPublish;
+        const pb = await publishBook({ file: p.file, fileName: p.file ? p.file.name : "", meta: { ...p.meta, cover: p.cover }, format: p.format, categoryId: p.categoryId });
+        saveToMyLibrary(pb, p.file);
+        toast(t("published"));
+        closeAddModal();
+        location.hash = "#/pub/" + pb.id;
+      } catch (e) {
+        toast("\u26A0 " + (e.message || e), 5e3);
+      }
+      btn.disabled = false;
+    };
     $9("#addModal").addEventListener("click", (e) => {
       if (e.target.id === "addModal") closeAddModal();
     });
