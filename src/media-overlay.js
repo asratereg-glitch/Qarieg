@@ -176,6 +176,7 @@ export class MediaOverlayPlayer {
     this.audio.addEventListener('error', () => { if (this._currentAudioUrl) console.warn('media overlay: audio error', this._currentAudioUrl); });
     this.zip = null;
     this.overlaysByXhtml = new Map();
+    this._opfDir = '';
     this.totalDuration = null;
     this.pars = [];
     this._parById = new Map();
@@ -210,6 +211,7 @@ export class MediaOverlayPlayer {
       const parsed = parseOpf(opfText, opfDir);
       this.overlaysByXhtml = parsed.overlaysByXhtml;
       this.totalDuration = parsed.totalDuration;
+      this._opfDir = opfDir;
       return this.overlaysByXhtml.size > 0;
     } catch (e) {
       console.warn('media overlay: OPF parse failed', e);
@@ -220,6 +222,23 @@ export class MediaOverlayPlayer {
 
   get hasOverlays() { return this.overlaysByXhtml.size > 0; }
 
+  /* epub.js reports chapter hrefs as the bare OPF manifest href
+     ("prologue.xhtml"), while the overlay map is keyed by full zip paths
+     ("OEBPS/prologue.xhtml"). Resolve the reader href to the map key:
+     exact match first, then resolved against the OPF folder, then a
+     suffix match. Without this the lookup misses and the narration
+     button stays hidden even though the book has overlays. */
+  _overlayKeyFor(href) {
+    if (!href) return '';
+    if (this.overlaysByXhtml.has(href)) return href;
+    const resolved = resolveZipPath(this._opfDir || '', href);
+    if (this.overlaysByXhtml.has(resolved)) return resolved;
+    for (const k of this.overlaysByXhtml.keys()) {
+      if (k.endsWith('/' + href)) return k;
+    }
+    return href;
+  }
+
   /* ---- chapter handling (called by reader.js on 'rendered' / 'relocated') ---- */
   async setChapter(xhtmlHref, doc, contents) {
     const href = normalizeZipPath(xhtmlHref || '');
@@ -228,7 +247,8 @@ export class MediaOverlayPlayer {
     this.currentDoc = doc || null;
     this.currentContents = contents || null;
     if (doc) this.attachDocument(doc);
-    if (!href || !this.overlaysByXhtml.has(href)) {
+    const key = this._overlayKeyFor(href);
+    if (!href || !this.overlaysByXhtml.has(key)) {
       // Chapter with no overlay: stop cleanly (audio, highlight, state).
       this._stopAudio();
       this.currentXhtml = href;
@@ -249,8 +269,8 @@ export class MediaOverlayPlayer {
     this._autoContinue = false;
     this._stopAudio();
     this.currentXhtml = href;
-    const info = this.overlaysByXhtml.get(href);
-    let smil = this._smilCache.get(href);
+    const info = this.overlaysByXhtml.get(key);
+    let smil = this._smilCache.get(key);
     if (!smil) {
       try {
         const entry = this.zip && this.zip.file(info.smilPath);
@@ -260,7 +280,7 @@ export class MediaOverlayPlayer {
         console.warn('media overlay: SMIL load failed', e);
         smil = { pars: [], duration: null };
       }
-      this._smilCache.set(href, smil);
+      this._smilCache.set(key, smil);
     }
     if (token !== this._chapterToken) return; // the user already moved on
     this.pars = smil.pars || [];
