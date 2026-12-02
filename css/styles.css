@@ -358,6 +358,9 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 .-epub-media-overlay-active{background:rgba(255,213,74,.45);border-radius:.2em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .mo-time{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums;align-self:center;white-space:nowrap}
 #moBtn.on{color:var(--accent)}
+/* The book's own narration (Media Overlays) is the primary audio button:
+   accent background so it can never be mistaken for the device-voice (TTS) button. */
+#moBtn{background:var(--accent);color:#fff;border-radius:8px;padding:.3rem .55rem;font-size:.9rem}
 
 /* v1.5.0 find this book */
 .find-links{display:flex;flex-wrap:wrap;gap:.4rem}.find-btn{text-decoration:none}
