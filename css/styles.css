@@ -351,5 +351,13 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 /* v1.5.2 tap-to-toggle reader chrome */
 #readerOverlay.chrome-hidden #readerTop,#readerOverlay.chrome-hidden #readerBottom{visibility:hidden}
 
+/* EPUB 3 Media Overlays: the active sentence. This rule styles the outer
+   document; the same rule is injected into the EPUB iframe by the reader
+   theme (applyEpubTheme in reader.js), which is what actually highlights
+   the sentence while the narration plays. */
+.-epub-media-overlay-active{background:rgba(255,213,74,.45);border-radius:.2em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.mo-time{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums;align-self:center;white-space:nowrap}
+#moBtn.on{color:var(--accent)}
+
 /* v1.5.0 find this book */
 .find-links{display:flex;flex-wrap:wrap;gap:.4rem}.find-btn{text-decoration:none}
