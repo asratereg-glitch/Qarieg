@@ -20,6 +20,10 @@ import { renderAccount, refreshAccountView } from './account.js';
 
 export { db, store, t, getLang };
 
+/* App version — bump this with every release so the user can tell at a
+   glance (Settings page + Account page) whether the new bundle is live. */
+export const APP_VERSION = '1.6.0';
+
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
   return new Promise(resolve => {
@@ -167,8 +171,8 @@ function route() {
   const [name, arg] = hash.split('/');
   // Settings page is admin-only: non-admins (and logged-out users) go to the library
   if (name === 'settings' && !auth.isAdmin()) { location.hash = '#/'; return; }
-  // مكتبتى / القوائم / إحصائياتي are login-only: logged-out users go to the login page
-  if ((name === 'shelves' || name === 'lists' || name === 'stats') && !auth.isLoggedIn()) { location.hash = '#/account'; return; }
+  // مكتبتى / القوائم / إحصائياتي / المجتمع are login-only: logged-out users go to the login page
+  if ((name === 'shelves' || name === 'lists' || name === 'stats' || name === 'community') && !auth.isLoggedIn()) { location.hash = '#/account'; return; }
   const fn = routes[name] || renderLibrary;
   $$('#mainnav a').forEach(a => a.classList.toggle('active', a.dataset.route === (name || 'library')));
   const view = $('#view'); view.innerHTML = ''; window.scrollTo(0, 0);
@@ -200,11 +204,21 @@ function updateAccountNav() {
   updatePrivateNavVisibility();
 }
 
-/* مكتبتى / القوائم / إحصائياتي show only after login: hide their nav links for
+/* Actions that write into the private library / lists / favorites need an
+   account: logged-out visitors get a notice and go to the login page instead
+   of silently saving into a library they cannot see. */
+export function requireLogin() {
+  if (auth.isLoggedIn()) return true;
+  toast(t('loginRequired'));
+  location.hash = '#/account';
+  return false;
+}
+
+/* مكتبتى / القوائم / إحصائياتي / المجتمع show only after login: hide their nav links for
    logged-out visitors (the router also redirects direct links to #/account). */
 function updatePrivateNavVisibility() {
   const loggedIn = auth.isLoggedIn();
-  ['shelves', 'lists', 'stats'].forEach(r => {
+  ['shelves', 'lists', 'stats', 'community'].forEach(r => {
     const link = document.querySelector(`#mainnav a[data-route="${r}"]`);
     if (link) link.style.display = loggedIn ? '' : 'none';
   });
@@ -285,6 +299,7 @@ function pubCard(pb, savedId) {
     </div>`;
   el.querySelector('.pub-save-btn').onclick = ev => {
     ev.stopPropagation();
+    if (!requireLogin()) return;
     pub.saveToMyLibrary(pb);
     ev.currentTarget.textContent = '✓ ' + t('inMyLibrary');
     toast(t('added'));
@@ -398,7 +413,7 @@ function renderSettings(view) {
   const s = store.getState().settings;
   view.innerHTML = `
     <div class="view-head"><h1>${t('settings')}</h1></div>
-    <div class="muted" style="font-size:.8rem;margin-bottom:.5rem">Qari v1.5.6</div>
+    <div class="muted" style="font-size:.8rem;margin-bottom:.5rem">Qari v${APP_VERSION}</div>
     <div class="stat-card" style="max-width:520px">
       <div class="set-row"><span>${t('language')}</span>
         <div class="seg"><button data-lang="ar" class="${s.lang === 'ar' ? 'active' : ''}">العربية</button><button data-lang="en" class="${s.lang === 'en' ? 'active' : ''}">English</button></div></div>
@@ -544,6 +559,40 @@ function drawSyncBox(view) {
 function renderStatsRoute(view) { renderStats(view); }
 function renderDiscoverRoute(view) { renderDiscover(view); bindDiscover(view); }
 function renderCommunityRoute(view) { renderCommunity(view); bindCommunity(view); }
+
+/* ---------- login prompt modal (logged-out visitor taps "add book" in Discover) ----------
+   The pending action is stored in sessionStorage too, so it survives the
+   Google OAuth redirect (which reloads the page) and runs right after login. */
+const PENDING_LOGIN_KEY = 'qari.pendingLoginAction';
+let pendingLoginDesc = null;
+export function openLoginModal(desc) {
+  pendingLoginDesc = desc || null;
+  try { if (desc) sessionStorage.setItem(PENDING_LOGIN_KEY, JSON.stringify(desc)); } catch {}
+  const m = $('#loginModal'); if (!m) return;
+  const err = $('#lmErr', m); if (err) err.textContent = '';
+  m.classList.remove('hidden');
+}
+function closeLoginModal() { const m = $('#loginModal'); if (m) m.classList.add('hidden'); }
+function runPendingLoginAction(desc) {
+  if (!desc) return;
+  if (desc.kind === 'save-book') {
+    pub.saveToMyLibrary(desc.book);
+    toast(t('added'));
+  } else if (desc.kind === 'save-list') {
+    const l = store.createList(desc.title, 'Open Library');
+    (desc.books || []).forEach(b => { const bk = pub.saveToMyLibrary(b); store.listToggleBook(l.id, bk.id); });
+    toast(t('added'));
+    location.hash = '#/lists/' + l.id;
+  }
+}
+async function resumePendingLoginAction() {
+  let desc = null;
+  try { desc = JSON.parse(sessionStorage.getItem(PENDING_LOGIN_KEY) || 'null'); } catch {}
+  if (!desc || !auth.isLoggedIn()) return;
+  try { sessionStorage.removeItem(PENDING_LOGIN_KEY); } catch {}
+  runPendingLoginAction(desc);
+  if (desc.kind === 'save-book') route();
+}
 
 /* ---------- add-book modal (admin-only: publishes to the public library) ---------- */
 function openAddModal() {
@@ -709,6 +758,7 @@ async function boot() {
   await auth.initAuth();
   updateSettingsVisibility();
   updateAccountNav();
+  resumePendingLoginAction(); // a Discover "add book" tap that asked for login first (Google redirect lands back here)
   // Account nav link is the logout button when logged in; logged out it navigates to #/account normally
   const accLink = document.querySelector('#mainnav a[data-route="account"]');
   if (accLink) accLink.addEventListener('click', async (e) => {
@@ -720,9 +770,35 @@ async function boot() {
   });
   cloudsync.configure({ lang: getLang, onApplied: () => { applySettings(); route(); } });
   cloudsync.init();
-  auth.onAuthChange(() => { cloudsync.onAuthChange(); refreshAccountView(); updateSettingsVisibility(); updateAccountNav(); const cur = location.hash.replace(/^#\/?/, '').split('/')[0]; if ((!auth.isLoggedIn() && ['shelves', 'lists', 'stats'].includes(cur)) || (!auth.isAdmin() && cur === 'settings')) route(); });
+  auth.onAuthChange(() => { cloudsync.onAuthChange(); refreshAccountView(); updateSettingsVisibility(); updateAccountNav(); const cur = location.hash.replace(/^#\/?/, '').split('/')[0]; if ((!auth.isLoggedIn() && ['shelves', 'lists', 'stats', 'community'].includes(cur)) || (!auth.isAdmin() && cur === 'settings')) route(); });
   $('#addBookBtn').onclick = openAddModal;
   $$('#addModal .modal-close').forEach(b => b.onclick = closeAddModal);
+  // Login prompt modal (Discover "add book" while logged out)
+  const lm = $('#loginModal');
+  if (lm) {
+    $('#lmClose').onclick = closeLoginModal;
+    lm.addEventListener('click', e => { if (e.target.id === 'loginModal') closeLoginModal(); });
+    $('#lmSignup').onclick = () => { closeLoginModal(); location.hash = '#/account'; };
+    $('#lmGoogle').onclick = async () => {
+      try { await auth.signInWithGoogle(); }
+      catch (e) { const el = $('#lmErr'); if (el) el.textContent = '⚠ ' + (e.message || e); }
+    };
+    $('#lmLogin').onclick = async () => {
+      const email = $('#lmEmail').value.trim(), pass = $('#lmPass').value;
+      const el = $('#lmErr'); if (el) el.textContent = '';
+      if (!email || !pass) return;
+      const btn = $('#lmLogin'); btn.disabled = true;
+      try {
+        await auth.signIn(email, pass);
+        const desc = pendingLoginDesc; pendingLoginDesc = null;
+        try { sessionStorage.removeItem(PENDING_LOGIN_KEY); } catch {}
+        closeLoginModal();
+        if (desc) { runPendingLoginAction(desc); if (desc.kind === 'save-book') route(); }
+      } catch (e) { if (el) el.textContent = '⚠ ' + (e.message || e); }
+      btn.disabled = false;
+    };
+    $('#lmPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#lmLogin').click(); });
+  }
   // Cover step buttons (inside the add-book modal)
   $('#coverChangeBtn').onclick = () => $('#coverInput').click();
   $('#coverInput').onchange = async e => {

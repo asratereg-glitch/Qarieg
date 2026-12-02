@@ -3,7 +3,7 @@
 import * as auth from './auth.js';
 import * as cloudsync from './cloudsync.js';
 import { t, tr, getLang } from './i18n.js';
-import { esc, toast, fmtDate } from './app.js';
+import { esc, toast, fmtDate, APP_VERSION } from './app.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -101,7 +101,9 @@ export function renderAccount(view) {
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
         <button id="acSyncNow" class="btn btn-primary">${ar ? 'زامن الآن' : 'Sync now'}</button>
         <button id="acLogout" class="btn btn-danger">${t('logout')}</button>
+        ${auth.isAdmin() ? `<button id="acAdminLink" class="btn">👑 ${ar ? 'إدارة المستخدمين' : 'User management'}</button>` : ''}
       </div>
+      <div class="muted" style="margin-top:1rem;font-size:.8rem">Qari v${APP_VERSION}</div>
     </div>
     <div id="adminBox" style="margin-top:1rem"></div>`;
   const nameSave = $('#acNameSave', view);
@@ -111,6 +113,8 @@ export function renderAccount(view) {
   };
   $('#acSyncNow', view).onclick = async () => { await cloudsync.syncNow('manual'); renderAccount(view); };
   $('#acLogout', view).onclick = async () => { await auth.signOut(); toast(ar ? 'تم تسجيل الخروج' : 'Logged out'); renderAccount(view); };
+  const adminLink = $('#acAdminLink', view);
+  if (adminLink) adminLink.onclick = () => { const box = $('#adminBox', view); if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   if (auth.isAdmin()) drawAdminBox(view);
 }
 
@@ -140,8 +144,14 @@ async function drawAdminBox(view) {
             <button class="btn ${u.banned ? '' : 'btn-danger'}" data-act="ban" style="padding:.3rem .7rem;font-size:.8rem">${u.banned ? (ar ? 'إلغاء الحظر' : 'Unban') : (ar ? 'حظر' : 'Ban')}</button>
           </div>`;
         row.querySelector('[data-act="role"]').onclick = async ev => {
-          const b = ev.currentTarget; b.disabled = true;
-          try { await auth.setUserRole(u.id, u.role === 'admin' ? 'user' : 'admin'); toast('✓'); await paint(); }
+          const b = ev.currentTarget;
+          const me = auth.getUser();
+          const demoting = u.role === 'admin';
+          if (demoting && me && u.id === me.id) { toast('⚠ ' + (ar ? 'مينفعش تلغي الأدمن بتاعك انت — لازم يفضل أدمن واحد على الأقل' : "You can't remove your own admin role — at least one admin must remain"), 4000); return; }
+          if (demoting && users.filter(x => x.role === 'admin').length <= 1) { toast('⚠ ' + (ar ? 'ده آخر أدمن — رقّي حد تاني الأول قبل ما تلغي الأدمن ده' : 'This is the last admin — promote someone else first'), 4000); return; }
+          if (demoting && !confirm(ar ? 'تلغي الأدمن لـ ' + (u.email || '') + '؟' : 'Remove admin from ' + (u.email || '') + '?')) return;
+          b.disabled = true;
+          try { await auth.setUserRole(u.id, demoting ? 'user' : 'admin'); toast('✓'); await paint(); }
           catch (e) { toast('⚠ ' + (e.message || e), 3500); b.disabled = false; }
         };
         row.querySelector('[data-act="ban"]').onclick = async ev => {

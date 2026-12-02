@@ -5,6 +5,7 @@ import { t, getLang } from './i18n.js';
 import { toast, esc, coverHTML } from './app.js';
 import { fontStack, fontFaceCSS, fontPicker } from './fonts.js';
 import { voices, onVoices, waitVoices, detectLang, pickVoice, preview, isNatural, langLabel, baseLang } from './tts.js';
+import { MediaOverlayPlayer, MO_ACTIVE_CLASS, formatMoTime } from './media-overlay.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 let R = null; // active reader session
@@ -239,7 +240,7 @@ export async function openReader(book) {
     book, startedAt: Date.now(), pagesTurned: 0,
     epub: null, rendition: null, pdf: null, pdfPage: 1,
     txtPages: null, txtIdx: 0, ttsActive: false, locationsReady: false,
-    selAt: 0, timer: null,
+    selAt: 0, timer: null, mo: null,
   };
   R.timer = setInterval(() => {
     if (!R || document.hidden || $('#readerOverlay').classList.contains('hidden')) return;
@@ -248,6 +249,7 @@ export async function openReader(book) {
   }, 1000);
 
   bindChrome(); bindSlider(); applyLayout(false);
+  resetMoUi(); // EPUB 3 Media Overlays control: hidden until a book with overlays is opened
 
   if (book.format === 'web' || !book.fileKey) { renderWebRef(book); return; }
   const blob = await db.getFile(book.fileKey);
@@ -284,6 +286,10 @@ async function openEpub(blob, book) {
       const d = c.document; if (!d || d.__qariWired) return; d.__qariWired = 1;
       try { const st = d.createElement('style'); st.textContent = fontFaceCSS(); d.head.appendChild(st); } catch (e) { console.warn('font inject failed', e); }
       placeEpubImages(c);
+      // EPUB 3 Media Overlays: tap a sentence to jump the narration to it.
+      // Registered before the chrome-toggle click listener below, so a
+      // handled tap does not also toggle the bars.
+      if (R && R.mo) R.mo.attachDocument(d);
       d.addEventListener('mousedown', () => window.__qariCloseFloating && window.__qariCloseFloating({}));
       d.addEventListener('touchstart', () => window.__qariCloseFloating && window.__qariCloseFloating({}), { passive: true });
       // plain tap inside the page toggles the top/bottom bars; a selection gesture (recent 'selected') is ignored
@@ -295,16 +301,19 @@ async function openEpub(blob, book) {
   await epub.loaded.navigation.catch(() => {});
   await rendition.display(book.location || undefined);
   applyEpubTheme();
-  rendition.on('rendered', () => { applyEpubTheme(); try { R.rendition.getContents().forEach(wireContents); } catch {} });
+  await initMediaOverlay(blob);
+  rendition.on('rendered', () => { applyEpubTheme(); try { R.rendition.getContents().forEach(wireContents); } catch {} syncMoChapter(); });
   // defer the heavy location walk to idle time so opening a book stays cheap on battery
   const genLocations = () => epub.locations.generate(1200).then(() => { if (R && R.epub === epub) { R.locationsReady = true; updateProgress(); } }).catch(() => {});
   if ('requestIdleCallback' in window) requestIdleCallback(genLocations, { timeout: 9000 }); else setTimeout(genLocations, 2500);
   updateProgress();
+  syncMoChapter(); // the first section may already be rendered before the handler above ran
 
   rendition.on('relocated', () => {
     R.pagesTurned++;
     savePosition();
     updateProgress();
+    syncMoChapter(); // page/chapter turn: keep, switch or stop the overlay cleanly
     if (R.ttsActive) speakCurrent();
   });
   rendition.on('selected', (cfiRange, contents) => {
@@ -350,11 +359,90 @@ function applyEpubTheme() {
     },
     p: { 'margin-bottom': '0.7em' },
     img: { 'max-width': '100%' },
+    // EPUB 3 Media Overlays: the active sentence. The same rule lives in
+    // css/styles.css for the outer document; this one reaches the iframe.
+    ['.' + MO_ACTIVE_CLASS]: {
+      background: 'rgba(255, 213, 74, 0.45) !important',
+      'border-radius': '0.2em',
+      'box-decoration-break': 'clone',
+      '-webkit-box-decoration-break': 'clone',
+    },
+    '.mo-seekable': { cursor: 'pointer' },
   };
   try {
     R.rendition.themes.register('qari', theme);
     R.rendition.themes.select('qari');
   } catch (e) { /* contents not attached yet; re-applied on next rendered */ }
+}
+
+/* ================= EPUB 3 Media Overlays ================= */
+/* Parse the OPF/SMIL from the EPUB zip and build the overlay player. Books
+   without a media-overlay attribute get no player at all (R.mo stays null). */
+async function initMediaOverlay(blob) {
+  try {
+    const mo = new MediaOverlayPlayer({
+      onState: st => updateMoUi(st),
+      onTime: (cur, dur) => updateMoTime(cur, dur),
+      onNavigate: cfi => { try { R.rendition && R.rendition.display(cfi); } catch {} },
+    });
+    const hasMo = await mo.loadFromBlob(blob);
+    if (!hasMo) { mo.destroy(); return; }
+    R.mo = mo;
+    syncMoChapter();
+  } catch (e) {
+    console.warn('media overlay init failed', e);
+    R.mo = null;
+  }
+}
+
+/* Attach the overlay engine to the section now on screen: same chapter on a
+   page turn keeps playing; a new chapter switches (or stops, if it has no
+   overlay); a chapter without an overlay hides the control. */
+function syncMoChapter() {
+  if (!R || !R.mo || !R.rendition) return;
+  let loc = null;
+  try { loc = R.rendition.currentLocation(); } catch {}
+  let href = (loc && loc.start && loc.start.href) || '';
+  let contents = null;
+  try {
+    const all = R.rendition.getContents() || [];
+    if (all.length) {
+      contents = all[0];
+      if (loc && loc.start && typeof loc.start.index === 'number') {
+        const hit = all.find(c => c.sectionIndex === loc.start.index);
+        if (hit) contents = hit;
+      }
+    }
+  } catch {}
+  if (!href && contents) {
+    try { const sec = R.epub.spine.get(contents.sectionIndex); href = (sec && sec.href) || ''; } catch {}
+  }
+  R.mo.setChapter(href, contents ? contents.document : null, contents);
+}
+
+/* Player UI: a play/pause button + time label in the reader top bar, created
+   once in bindChrome and shown only while the current chapter has an overlay. */
+function resetMoUi() {
+  const btn = $('#moBtn'), time = $('#moTime');
+  if (btn) { btn.style.display = 'none'; btn.textContent = '▶'; }
+  if (time) { time.style.display = 'none'; time.textContent = ''; }
+}
+function updateMoUi(st) {
+  const btn = $('#moBtn'), time = $('#moTime');
+  if (!btn || !time || !R || !R.mo) return;
+  const show = !!(st && st.hasOverlay);
+  btn.style.display = show ? '' : 'none';
+  time.style.display = show ? '' : 'none';
+  if (!show) return;
+  btn.textContent = st.playing ? '⏸' : '▶';
+  btn.title = (st.playing ? 'Pause audio' : 'Play audio')
+    + (st.totalDuration ? ' · ' + formatMoTime(st.totalDuration) + ' total' : '');
+  time.textContent = formatMoTime(0) + (st.chapterDuration ? ' / ' + formatMoTime(st.chapterDuration) : '');
+}
+function updateMoTime(cur, dur) {
+  const time = $('#moTime');
+  if (!time || time.style.display === 'none') return;
+  time.textContent = formatMoTime(cur) + (dur ? ' / ' + formatMoTime(dur) : '');
 }
 
 /* ================= PDF ================= */
@@ -641,7 +729,10 @@ async function speakCurrent() {
 function toggleTts() {
   if (!R) return;
   if (R.ttsActive) { R.ttsActive = false; speechSynthesis.cancel(); $('#ttsBtn').style.color = ''; toast(t('stop')); }
-  else { R.ttsActive = true; $('#ttsBtn').style.color = 'var(--accent)'; toast(t('listening')); speakCurrent(); }
+  else {
+    if (R.mo) R.mo.pause(); // don't talk over the media-overlay narration
+    R.ttsActive = true; $('#ttsBtn').style.color = 'var(--accent)'; toast(t('listening')); speakCurrent();
+  }
 }
 
 /* ================= reader chrome ================= */
@@ -666,6 +757,23 @@ function bindChrome() {
   });
   $('#readerClose').onclick = closeReader;
   $('#ttsBtn').onclick = toggleTts;
+  // EPUB 3 Media Overlays: play/pause button + time label, created once and
+  // shown only while the current chapter has an overlay (see updateMoUi).
+  if (!$('#moBtn')) {
+    const actions = $('#readerActions');
+    const btn = document.createElement('button');
+    btn.id = 'moBtn'; btn.className = 'icon-btn'; btn.textContent = '▶';
+    btn.title = 'Play audio'; btn.style.display = 'none';
+    btn.onclick = () => {
+      if (!R || !R.mo) return;
+      if (R.ttsActive) toggleTts(); // don't talk over the narration
+      R.mo.toggle();
+    };
+    const time = document.createElement('span');
+    time.id = 'moTime'; time.className = 'mo-time'; time.style.display = 'none';
+    actions.insertBefore(btn, $('#ttsBtn'));
+    actions.insertBefore(time, $('#ttsBtn'));
+  }
   $('#tocBtn').onclick = () => { const p = $('#readerPanel'); if (!p.classList.contains('hidden') && p.dataset.kind === 'toc') { p.classList.add('hidden'); return; } showTocPanel(); };
   $('#imgBtn').onclick = () => { const p = $('#readerPanel'); if (!p.classList.contains('hidden') && p.dataset.kind === 'img') { p.classList.add('hidden'); return; } p._pos = null; showImagePanel(); };
   window.addEventListener('resize', () => { if (R && !$('#readerOverlay').classList.contains('hidden')) applyLayout(true); });
@@ -814,6 +922,7 @@ function showHighlightsPanel() {
 export function closeReader(log = true) {
   if (!R) return;
   if (R.ttsActive) { R.ttsActive = false; speechSynthesis.cancel(); }
+  try { R.mo && R.mo.destroy(); } catch {} // stop narration, release audio blob URLs
   const pn = $('#readerPanel');
   if (pn && pn._voiceOff) { pn._voiceOff(); pn._voiceOff = null; }
   clearInterval(R.timer);
@@ -825,6 +934,7 @@ export function closeReader(log = true) {
   try { R.epub && R.epub.destroy(); } catch {}
   try { R.pdf && R.pdf.destroy(); } catch {}
   R = null;
+  resetMoUi();
   $('#readerStage').innerHTML = '';
   $('#readerOverlay').classList.add('hidden');
   document.body.style.overflow = '';

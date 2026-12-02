@@ -4,7 +4,7 @@ import * as db from './db.js';
 import * as auth from './auth.js';
 import { saveToMyLibrary, getPublicBook, publishExistingBook, deletePublicBook } from './public.js';
 import { t, tr, getLang } from './i18n.js';
-import { authorHTML, openAuthor, findCover, esc, stars, coverHTML, fmtDate, toast, pickBookFile, startReadingBook } from './app.js';
+import { authorHTML, openAuthor, findCover, esc, stars, coverHTML, fmtDate, toast, pickBookFile, startReadingBook, requireLogin } from './app.js';
 import { findBookHTML } from './findbook.js';
 import { loadMeta, moreByAuthor, similarBooks, relatedBooks, worksByAuthor, cleanSubjects, coverUrl } from './meta.js';
 import { openReader } from './reader.js';
@@ -170,12 +170,12 @@ function draw(view, lib, meta, tok, loading = false, pub = null) {
   const need = () => { if (!lib) { lib = pub ? saveToMyLibrary(pub) : ensureLib(meta); toast(t('added')); } return lib; };
   const after = (created) => { if (created) location.hash = '#/book/' + lib.id; else redraw(); };
 
-  $('#ratingHost', view).appendChild(stars(lib ? lib.rating : 0, true, v => { const c = !lib; need(); store.updateBook(lib.id, { rating: v }); after(c); }));
+  $('#ratingHost', view).appendChild(stars(lib ? lib.rating : 0, true, v => { if (!requireLogin()) return; const c = !lib; need(); store.updateBook(lib.id, { rating: v }); after(c); }));
   const rb = $('#readBtn', view); if (rb) rb.onclick = () => startReadingBook(lib);
   const ab = $('#attachBtn', view); if (ab) ab.onclick = async () => { if (await pickBookFile(lib)) renderBookPage(view, arg, kind); };
-  const ab2 = $('#addLibBtn', view); if (ab2) ab2.onclick = () => { need(); after(true); };
-  $('#favBtn', view).onclick = () => { const c = !lib; need(); const on = store.toggleFavorite(lib.id); toast(on ? '❤ ' + tr('اتضاف للمفضلة', 'Added to favorites') : tr('اتشال من المفضلة', 'Removed from favorites')); after(c); };
-  $('#listsBtn', view).onclick = () => openListsPicker(() => { const c = !lib; need(); return { lib, created: c }; }, () => lib, () => { if (lib) redraw(); });
+  const ab2 = $('#addLibBtn', view); if (ab2) ab2.onclick = () => { if (!requireLogin()) return; need(); after(true); };
+  $('#favBtn', view).onclick = () => { if (!requireLogin()) return; const c = !lib; need(); const on = store.toggleFavorite(lib.id); toast(on ? '❤ ' + tr('اتضاف للمفضلة', 'Added to favorites') : tr('اتشال من المفضلة', 'Removed from favorites')); after(c); };
+  $('#listsBtn', view).onclick = () => { if (!requireLogin()) return; openListsPicker(() => { const c = !lib; need(); return { lib, created: c }; }, () => lib, () => { if (lib) redraw(); }); };
   const sel = $('#shelfSel', view);
   if (sel) sel.onchange = e => {
     const v = e.target.value;
@@ -210,6 +210,7 @@ function draw(view, lib, meta, tok, loading = false, pub = null) {
   // comments
   $('#cmAdd', view).onclick = () => {
     const text = $('#cmText', view).value.trim(); if (!text) return;
+    if (!requireLogin()) return;
     const c = !lib; need();
     store.addComment({ bookId: lib.id, chapter: $('#cmChapter', view).value.trim(), author: tr('أنا', 'Me'), text, origin: 'me' });
     after(c);

@@ -3,7 +3,8 @@ import * as store from './store.js';
 import { t, getLang } from './i18n.js';
 import { saveToMyLibrary, findSavedBook } from './public.js';
 import { worksByAuthor } from './meta.js';
-import { authorHTML, esc, toast, coverImgHTML, placeholderHTML, findCover, sortBooks, sortOptionsHTML } from './app.js';
+import { authorHTML, esc, toast, coverImgHTML, placeholderHTML, findCover, sortBooks, sortOptionsHTML, requireLogin, openLoginModal } from './app.js';
+import * as auth from './auth.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -342,7 +343,9 @@ function recCard(it, view) {
   }
   c.querySelector('button').onclick = e => {
     e.stopPropagation();
-    saveToMyLibrary({ title: it.title, author: it.author, format: 'web', cover: it.cover, source: 'openlibrary', subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || '', year: it.year || '' });
+    const meta = { title: it.title, author: it.author, format: 'web', cover: it.cover, source: 'openlibrary', subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || '', year: it.year || '' };
+    if (!auth.isLoggedIn()) { openLoginModal({ kind: 'save-book', book: meta }); return; }
+    saveToMyLibrary(meta);
     e.target.textContent = t('inMyLibrary'); e.target.disabled = true; toast(t('added'));
   };
   // reflect an already-saved book instead of offering to save it again
@@ -378,8 +381,11 @@ async function showResults(view, title, fetcher, saveable = false) {
       if (page === 1 && saveable && items.length && !saveBtn) {
         saveBtn = document.createElement('button'); saveBtn.className = 'btn btn-primary'; saveBtn.style.gridColumn = '1/-1'; saveBtn.textContent = '📋 ' + (getLang() === 'ar' ? 'احفظها كقائمة قراءة (كل اللي ظاهر)' : 'Save as reading list (everything loaded)');
         saveBtn.onclick = () => {
-          const l = store.createList(title.replace(/^[^ ]+ /, '').split(' · ')[0], 'Open Library');
-          all.forEach(it => { const bk = saveToMyLibrary({ title: it.title, author: it.author, format: 'web', cover: it.cover, source: 'openlibrary', subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || '', year: it.year || '' }); store.listToggleBook(l.id, bk.id); });
+          const books = all.map(it => ({ title: it.title, author: it.author, format: 'web', cover: it.cover, source: 'openlibrary', subjects: it.subjects, isbn: it.isbn, olKey: it.olKey || '', year: it.year || '' }));
+          const listTitle = title.replace(/^[^ ]+ /, '').split(' · ')[0];
+          if (!auth.isLoggedIn()) { openLoginModal({ kind: 'save-list', title: listTitle, books }); return; }
+          const l = store.createList(listTitle, 'Open Library');
+          books.forEach(b => { const bk = saveToMyLibrary(b); store.listToggleBook(l.id, bk.id); });
           toast(t('added')); location.hash = '#/lists/' + l.id;
         };
       }
