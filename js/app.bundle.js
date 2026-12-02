@@ -496,6 +496,8 @@
       localNote: "\u0627\u0644\u0643\u062A\u0627\u0628 \u0647\u064A\u062A\u0646\u0634\u0631 \u0641\u064A \u0627\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0639\u0644\u0649 \u062C\u064A\u062A \u0647\u0627\u0628\u060C \u0648\u0643\u0644 \u0627\u0644\u064A\u0648\u0632\u0631\u0632 \u0647\u064A\u0634\u0648\u0641\u0648\u0647. \u0646\u0633\u062E\u0629 \u0647\u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643 \u0627\u0644\u062E\u0627\u0635\u0629 \u0643\u0645\u0627\u0646.",
       addToMyLibrary: "\u0623\u0636\u0641 \u0625\u0644\u0649 \u0645\u0643\u062A\u0628\u062A\u064A",
       inMyLibrary: "\u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643 \u2713",
+      readDirect: "\u0627\u0642\u0631\u0623 \u0645\u0628\u0627\u0634\u0631\u0629",
+      saveFirstToHighlight: "\u0627\u062D\u0641\u0638 \u0627\u0644\u0643\u062A\u0627\u0628 \u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643 \u0627\u0644\u0623\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u062D\u0641\u0638 \u0627\u0644\u0647\u0627\u064A\u0644\u0627\u064A\u062A \u0648\u0627\u0644\u0645\u0644\u0627\u062D\u0638\u0627\u062A",
       categories: "\u0627\u0644\u062A\u0635\u0646\u064A\u0641\u0627\u062A",
       allCategories: "\u0627\u0644\u0643\u0644",
       addCategory: "\u062A\u0635\u0646\u064A\u0641 \u062C\u062F\u064A\u062F",
@@ -686,6 +688,8 @@
       localNote: "The book will be published to the public library on GitHub for all users to see. A copy will also be saved to your own library.",
       addToMyLibrary: "Add to my library",
       inMyLibrary: "In your library \u2713",
+      readDirect: "Read now",
+      saveFirstToHighlight: "Save the book to your library first to keep highlights and notes",
       categories: "Categories",
       allCategories: "All",
       addCategory: "New category",
@@ -23909,8 +23913,8 @@ ${suffix}`;
     return { pars, duration };
   }
   var MediaOverlayPlayer = class {
-    /* opts: { onState(state), onTime(currentSec, durationSec), onNavigate(cfi) }
-       state: { hasOverlay, playing, chapterDuration, totalDuration } */
+    /* opts: { onState(state), onTime(currentSec, durationSec), onNavigate(cfi),
+       onChapterEnd() — the narration finished the current chapter while playing } */
     constructor(opts) {
       this.opts = opts || {};
       this.audio = new Audio();
@@ -23936,6 +23940,7 @@ ${suffix}`;
       this._currentAudioUrl = null;
       this._pendingSeek = null;
       this._chapterToken = 0;
+      this._autoContinue = false;
       this._smilCache = /* @__PURE__ */ new Map();
       this._audioUrlCache = /* @__PURE__ */ new Map();
       this._attachedDocs = /* @__PURE__ */ new Set();
@@ -23990,7 +23995,8 @@ ${suffix}`;
         this._applyHighlightForTime(this.audio.currentTime || 0);
         return;
       }
-      const wasPlaying = this.playing;
+      const wasPlaying = this.playing || this._autoContinue;
+      this._autoContinue = false;
       this._stopAudio();
       this.currentXhtml = href;
       const info4 = this.overlaysByXhtml.get(href);
@@ -24077,6 +24083,11 @@ ${suffix}`;
       this._stopAudio();
       this._emitState({ playing: false });
     }
+    /* The reader calls this when it moves to the next chapter because the
+       narration finished the previous one: the new chapter resumes playing. */
+    resumeNextChapter() {
+      this._autoContinue = true;
+    }
     destroy() {
       this._chapterToken++;
       this.playing = false;
@@ -24147,25 +24158,31 @@ ${suffix}`;
       return url;
     }
     async _playPar(par) {
-      if (!par) return;
-      this.currentPar = par;
-      try {
-        const url = await this._audioUrlFor(par);
-        if (url !== this._currentAudioUrl) {
-          this._currentAudioUrl = url;
-          this._pendingSeek = par.begin;
-          this.audio.src = url;
-        } else {
-          this.audio.currentTime = par.begin;
+      let cur = par;
+      while (cur) {
+        this.currentPar = cur;
+        try {
+          const url = await this._audioUrlFor(cur);
+          if (url !== this._currentAudioUrl) {
+            this._currentAudioUrl = url;
+            this._pendingSeek = cur.begin;
+            this.audio.src = url;
+          } else {
+            this.audio.currentTime = cur.begin;
+          }
+          break;
+        } catch (e) {
+          console.warn("media overlay: audio load failed", e);
+          cur = this._nextPar(cur);
         }
-      } catch (e) {
-        console.warn("media overlay: audio load failed", e);
+      }
+      if (!cur) {
         this.playing = false;
         this._emitState({ playing: false });
         return;
       }
-      this._setActiveElement(par);
-      this._emitTime(par.begin);
+      this._setActiveElement(cur);
+      this._emitTime(cur.begin);
       if (this.playing) {
         try {
           await this.audio.play();
@@ -24272,11 +24289,18 @@ ${suffix}`;
       else this._finishChapter();
     }
     _finishChapter() {
+      const wasPlaying = this.playing;
       this.playing = false;
       this._clearHighlight();
       this.currentPar = null;
       this._emitState({ playing: false });
       this._emitTime(this.audio.currentTime || 0);
+      if (wasPlaying && this.opts.onChapterEnd) {
+        try {
+          this.opts.onChapterEnd();
+        } catch {
+        }
+      }
     }
     _markSeekable(doc) {
       const d = doc || this.currentDoc;
@@ -24625,6 +24649,10 @@ ${suffix}`;
     panel.querySelector("#imgFile").onchange = async (e) => {
       const f = e.target.files[0];
       if (!f) return;
+      if (R.book.transient) {
+        toast(t("saveFirstToHighlight"));
+        return;
+      }
       try {
         const pos = panel._pos || capturePos();
         if (!pos) throw new Error(t("imgNoPos"));
@@ -24803,6 +24831,12 @@ ${suffix}`;
       if (!text) return;
       R.selAt = Date.now();
       showSelPop(contents, text, (action, color) => {
+        if ((action === "highlight" || action === "note") && book.transient) {
+          toast(t("saveFirstToHighlight"));
+          contents.window.getSelection().removeAllRanges();
+          hideSelPop();
+          return;
+        }
         if (action === "highlight") {
           const hl = addHighlight({ bookId: book.id, text: text.slice(0, 500), cfi: cfiRange, color });
           rendition.annotations.add("highlight", cfiRange, { id: hl.id }, null, "hl", { fill: color, "fill-opacity": "0.4" });
@@ -24869,7 +24903,8 @@ ${suffix}`;
             R.rendition && R.rendition.display(cfi);
           } catch {
           }
-        }
+        },
+        onChapterEnd: () => moChapterEnd()
       });
       const hasMo = await mo.loadFromBlob(blob);
       if (!hasMo) {
@@ -24911,6 +24946,24 @@ ${suffix}`;
       }
     }
     R.mo.setChapter(href, contents ? contents.document : null, contents);
+  }
+  function moChapterEnd() {
+    if (!R || !R.mo || !R.epub || !R.rendition) return;
+    let cur = "";
+    try {
+      const loc = R.rendition.currentLocation();
+      cur = loc && loc.start && loc.start.href || "";
+    } catch {
+    }
+    const items = R.epub.spine && R.epub.spine.items || [];
+    const idx = items.findIndex((it) => (it.href || "").split("#")[0] === cur.split("#")[0]);
+    const next2 = idx >= 0 ? items[idx + 1] : null;
+    if (!next2) return;
+    R.mo.resumeNextChapter();
+    try {
+      R.rendition.display(next2.href);
+    } catch {
+    }
   }
   function resetMoUi() {
     const btn = $4("#moBtn"), time = $4("#moTime");
@@ -25173,6 +25226,12 @@ ${suffix}`;
     if (Date.now() - (R.selAt || 0) < 600) return;
     R.selAt = Date.now();
     showSelPop(null, txt, (action, color) => {
+      if ((action === "highlight" || action === "note") && R.book.transient) {
+        toast(t("saveFirstToHighlight"));
+        if (sel && sel.removeAllRanges) sel.removeAllRanges();
+        hideSelPop();
+        return;
+      }
       if (action === "highlight" || action === "note") {
         const note = action === "note" ? prompt(t("addNote")) || "" : "";
         addHighlight({ bookId: R.book.id, text: txt.slice(0, 500), page: R.txtIdx + 1, note, color: action === "note" ? "#7ec8ff" : color });
@@ -25584,9 +25643,9 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     }
     clearInterval(R.timer);
     const mins = (Date.now() - R.startedAt) / 6e4;
-    if (log) logSession(R.book.id, mins, R.pagesTurned);
+    if (log && !R.book.transient) logSession(R.book.id, mins, R.pagesTurned);
     savePosition();
-    if (R.book.progress >= 99.5 && R.book.shelf !== "finished") updateBook(R.book.id, { shelf: "finished" });
+    if (!R.book.transient && R.book.progress >= 99.5 && R.book.shelf !== "finished") updateBook(R.book.id, { shelf: "finished" });
     try {
       R.rendition && R.rendition.destroy();
     } catch {
@@ -25945,6 +26004,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
         ${meta3.wantToRead || meta3.alreadyRead || meta3.currentlyReading ? `<div class="bp-community">\u{1F516} ${nf(meta3.wantToRead)} ${tr("\u0639\u0627\u064A\u0632\u064A\u0646 \u064A\u0642\u0631\u0648\u0647", "want to read")} \xB7 \u{1F4D6} ${nf(meta3.currentlyReading)} ${tr("\u0628\u064A\u0642\u0631\u0648\u0647", "reading")} \xB7 \u2705 ${nf(meta3.alreadyRead)} ${tr("\u0642\u0631\u0648\u0647", "have read")}</div>` : ""}
         <div class="bp-actions">
           ${lib ? `<button id="readBtn" class="btn btn-primary">\u25B6 ${t("startReading")}</button><button id="attachBtn" class="btn" title="${tr("\u0627\u062E\u062A\u0627\u0631 \u0645\u0644\u0641 \u0627\u0644\u0643\u062A\u0627\u0628 \u0645\u0646 \u062C\u0647\u0627\u0632\u0643", "Choose the book file from your device")}">\u{1F4CE} ${lib.fileKey ? tr("\u063A\u064A\u0651\u0631 \u0627\u0644\u0645\u0644\u0641", "Change file") : tr("\u0627\u0631\u0628\u0637 \u0645\u0644\u0641 \u0627\u0644\u0643\u062A\u0627\u0628", "Link book file")}</button>` : ""}
+          ${pub ? `<button id="readDirectBtn" class="btn btn-primary">\u{1F4D6} ${t("readDirect")}</button>` : ""}
           ${!lib ? `<button id="addLibBtn" class="btn btn-primary">\uFF0B ${t(pub ? "addToMyLibrary" : "addToLibrary")}</button>` : ""}
           <button id="favBtn" class="btn ${lib && lib.favorite ? "btn-fav on" : "btn-fav"}">${lib && lib.favorite ? "\u2764" : "\u{1F90D}"} ${tr("\u0627\u0644\u0645\u0641\u0636\u0644\u0629", "Favorite")}</button>
           <button id="listsBtn" class="btn">\u{1F4CB} ${tr("\u0627\u0644\u0642\u0648\u0627\u0626\u0645", "Lists")}${myLists.length ? ` (${myLists.length})` : ""}</button>
@@ -26022,6 +26082,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     }));
     const rb = $6("#readBtn", view);
     if (rb) rb.onclick = () => startReadingBook(lib);
+    const rd = $6("#readDirectBtn", view);
+    if (rd) rd.onclick = () => readPublicBookDirect(pub);
     const ab = $6("#attachBtn", view);
     if (ab) ab.onclick = async () => {
       if (await pickBookFile(lib)) renderBookPage(view, arg, kind);
@@ -27408,7 +27470,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.0";
+  var APP_VERSION = "1.6.1";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -27464,6 +27526,29 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     }
     const b = await pickBookFile(book);
     if (b) openReader(b);
+  }
+  async function readPublicBookDirect(pb) {
+    if (!pb) return;
+    const saved = findBookByPublicId(pb.id);
+    if (saved) {
+      startReadingBook(saved);
+      return;
+    }
+    if (!pb.file_path) {
+      openReader({ id: "pub-" + pb.id, title: pb.title, author: pb.author, format: "web", cover: pb.cover || "", source: "public", transient: true, shelf: "reading", progress: 0 });
+      return;
+    }
+    toast(t("loading"));
+    try {
+      const r = await fetch(publicFileUrl(pb.file_path), { cache: "no-store" });
+      if (!r.ok) throw new Error("download failed");
+      const fileKey = "file-" + uid();
+      await putFile(fileKey, await r.blob());
+      openReader({ id: "pub-" + pb.id, title: pb.title, author: pb.author, format: pb.format || "epub", cover: pb.cover || "", source: "public", transient: true, shelf: "reading", progress: 0, fileKey, public_book_id: pb.id, public_file_path: pb.file_path });
+    } catch (e) {
+      console.error(e);
+      toast("\u26A0 " + (e.message || e), 3500);
+    }
   }
   var $9 = (sel, root = document) => root.querySelector(sel);
   var $$2 = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -27733,6 +27818,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
       <button class="read-link pub-save-btn">${savedId ? "\u2713 " + t("inMyLibrary") : "\uFF0B " + t("addToMyLibrary")}</button>
+      <button class="read-link pub-read-btn">\u{1F4D6} ${t("readDirect")}</button>
     </div>`;
     el.querySelector(".pub-save-btn").onclick = (ev) => {
       ev.stopPropagation();
@@ -27740,6 +27826,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       saveToMyLibrary(pb);
       ev.currentTarget.textContent = "\u2713 " + t("inMyLibrary");
       toast(t("added"));
+    };
+    el.querySelector(".pub-read-btn").onclick = (ev) => {
+      ev.stopPropagation();
+      readPublicBookDirect(pb);
     };
     el.onclick = () => {
       location.hash = "#/pub/" + pb.id;
