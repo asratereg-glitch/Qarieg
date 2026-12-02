@@ -22,7 +22,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.1';
+export const APP_VERSION = '1.6.2';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -53,7 +53,14 @@ export function pickBookFile(book) {
    Public saved books without a local file yet download it from the public
    repo first (lazy download; after that they read offline like any book). */
 export async function startReadingBook(book) {
-  if (book.fileKey && book.format !== 'web') return openReader(book);
+  if (book.fileKey && book.format !== 'web') {
+    // The file may still be downloading (a saved public book downloads
+    // lazily in the background): check it is actually on the device first,
+    // otherwise fall through to the public download below instead of
+    // opening an empty reader.
+    const blob = await db.getFile(book.fileKey).catch(() => null);
+    if (blob) return openReader(book);
+  }
   if (book.source === 'public' && book.public_file_path) {
     try {
       const r = await fetch(pub.publicFileUrl(book.public_file_path), { cache: 'no-store' });
@@ -217,15 +224,17 @@ function updateSettingsVisibility() {
 }
 
 
-/* Account nav link doubles as Login/Logout: logged out it reads "تسجيل الدخول" (Sign in),
-   logged in it reads "خروج" (Sign out). Labels are literals: the i18n login/logout keys
-   ("تسجيل دخول" / "تسجيل الخروج") are not the exact words requested. */
+/* Account nav link stays a real link to #/account: logged out it reads "تسجيل الدخول"
+   (Sign in), logged in it reads "الحساب" (Account). Sign-out is a separate nav item
+   (#navLogout), shown only when logged in — previously the account link itself turned
+   into the logout button, so logged-in users had no nav path to the Account page. */
 function updateAccountNav() {
   const link = document.querySelector('#mainnav a[data-route="account"]');
-  if (!link) return;
-  link.textContent = auth.isLoggedIn()
-    ? (getLang() === 'ar' ? 'خروج' : 'Sign out')
+  if (link) link.textContent = auth.isLoggedIn()
+    ? (getLang() === 'ar' ? 'الحساب' : 'Account')
     : (getLang() === 'ar' ? 'تسجيل الدخول' : 'Sign in');
+  const out = document.querySelector('#navLogout');
+  if (out) out.style.display = auth.isLoggedIn() ? '' : 'none';
   updatePrivateNavVisibility();
 }
 
@@ -786,11 +795,11 @@ async function boot() {
   updateSettingsVisibility();
   updateAccountNav();
   resumePendingLoginAction(); // a Discover "add book" tap that asked for login first (Google redirect lands back here)
-  // Account nav link is the logout button when logged in; logged out it navigates to #/account normally
-  const accLink = document.querySelector('#mainnav a[data-route="account"]');
-  if (accLink) accLink.addEventListener('click', async (e) => {
-    if (!auth.isLoggedIn()) return;
+  // Sign-out is its own nav item (#navLogout); the account link always goes to #/account
+  const outLink = document.querySelector('#navLogout');
+  if (outLink) outLink.addEventListener('click', async (e) => {
     e.preventDefault();
+    if (!auth.isLoggedIn()) return;
     await auth.signOut();
     toast(getLang() === 'ar' ? '✓ تم تسجيل الخروج' : '✓ Signed out');
     location.hash = '#/';

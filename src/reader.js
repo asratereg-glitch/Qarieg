@@ -251,6 +251,11 @@ export async function openReader(book) {
 
   bindChrome(); bindSlider(); applyLayout(false);
   resetMoUi(); // EPUB 3 Media Overlays control: hidden until a book with overlays is opened
+  // Label the two audio options so they cannot be mixed up: 🎧 سرد is the
+  // book's own embedded narration (Media Overlays), 🔊 آلي is the device
+  // voice (TTS). Refreshed on every book open (the language may have changed).
+  const tb = $('#ttsBtn');
+  if (tb) { tb.textContent = '🔊 ' + t('ttsAuto'); tb.title = t('ttsTitle'); }
 
   if (book.format === 'web' || !book.fileKey) { renderWebRef(book); return; }
   const blob = await db.getFile(book.fileKey);
@@ -450,7 +455,7 @@ function moChapterEnd() {
    once in bindChrome and shown only while the current chapter has an overlay. */
 function resetMoUi() {
   const btn = $('#moBtn'), time = $('#moTime');
-  if (btn) { btn.style.display = 'none'; btn.textContent = '▶'; }
+  if (btn) { btn.style.display = 'none'; btn.textContent = '🎧 ' + t('moNarrate'); }
   if (time) { time.style.display = 'none'; time.textContent = ''; }
 }
 function updateMoUi(st) {
@@ -460,10 +465,16 @@ function updateMoUi(st) {
   btn.style.display = show ? '' : 'none';
   time.style.display = show ? '' : 'none';
   if (!show) return;
-  btn.textContent = st.playing ? '⏸' : '▶';
-  btn.title = (st.playing ? 'Pause audio' : 'Play audio')
+  btn.textContent = (st.playing ? '⏸ ' : '🎧 ') + t('moNarrate');
+  btn.title = t('moTitle')
     + (st.totalDuration ? ' · ' + formatMoTime(st.totalDuration) + ' total' : '');
   time.textContent = formatMoTime(0) + (st.chapterDuration ? ' / ' + formatMoTime(st.chapterDuration) : '');
+  // First time an overlay chapter shows in this book: explain the two audio
+  // options once, so the narration button is never mistaken for TTS.
+  if (!R.moExplained) {
+    R.moExplained = true;
+    toast(t('moExplain'), 5000);
+  }
 }
 function updateMoTime(cur, dur) {
   const time = $('#moTime');
@@ -793,8 +804,8 @@ function bindChrome() {
   if (!$('#moBtn')) {
     const actions = $('#readerActions');
     const btn = document.createElement('button');
-    btn.id = 'moBtn'; btn.className = 'icon-btn'; btn.textContent = '▶';
-    btn.title = 'Play audio'; btn.style.display = 'none';
+    btn.id = 'moBtn'; btn.className = 'icon-btn'; btn.textContent = '🎧 ' + t('moNarrate');
+    btn.title = t('moTitle'); btn.style.display = 'none';
     btn.onclick = () => {
       if (!R || !R.mo) return;
       if (R.ttsActive) toggleTts(); // don't talk over the narration
