@@ -164,8 +164,8 @@ export function parseSmil(smilText, smilDir) {
 }
 
 export class MediaOverlayPlayer {
-  /* opts: { onState(state), onTime(currentSec, durationSec), onNavigate(cfi) }
-     state: { hasOverlay, playing, chapterDuration, totalDuration } */
+  /* opts: { onState(state), onTime(currentSec, durationSec), onNavigate(cfi),
+     onChapterEnd() — the narration finished the current chapter while playing } */
   constructor(opts) {
     this.opts = opts || {};
     this.audio = new Audio();
@@ -189,6 +189,7 @@ export class MediaOverlayPlayer {
     this._currentAudioUrl = null;
     this._pendingSeek = null;
     this._chapterToken = 0;
+    this._autoContinue = false; // reader asked the next chapter to resume playing
     this._smilCache = new Map();
     this._audioUrlCache = new Map();
     this._attachedDocs = new Set();
@@ -244,7 +245,8 @@ export class MediaOverlayPlayer {
       this._applyHighlightForTime(this.audio.currentTime || 0);
       return;
     }
-    const wasPlaying = this.playing;
+    const wasPlaying = this.playing || this._autoContinue;
+    this._autoContinue = false;
     this._stopAudio();
     this.currentXhtml = href;
     const info = this.overlaysByXhtml.get(href);
@@ -335,6 +337,10 @@ export class MediaOverlayPlayer {
     this._emitState({ playing: false });
   }
 
+  /* The reader calls this when it moves to the next chapter because the
+     narration finished the previous one: the new chapter resumes playing. */
+  resumeNextChapter() { this._autoContinue = true; }
+
   destroy() {
     this._chapterToken++;
     this.playing = false;
@@ -393,27 +399,36 @@ export class MediaOverlayPlayer {
   }
 
   async _playPar(par) {
-    if (!par) return;
-    this.currentPar = par;
-    try {
-      const url = await this._audioUrlFor(par);
-      if (url !== this._currentAudioUrl) {
-        this._currentAudioUrl = url;
-        // Set the pending seek BEFORE assigning src: some engines fire
-        // 'loadedmetadata' synchronously on assignment.
-        this._pendingSeek = par.begin;
-        this.audio.src = url;
-      } else {
-        this.audio.currentTime = par.begin;
+    // Walk forward over pars whose audio file is missing instead of stopping
+    // the read-along on the first broken clip (the next par may live in
+    // another file).
+    let cur = par;
+    while (cur) {
+      this.currentPar = cur;
+      try {
+        const url = await this._audioUrlFor(cur);
+        if (url !== this._currentAudioUrl) {
+          this._currentAudioUrl = url;
+          // Set the pending seek BEFORE assigning src: some engines fire
+          // 'loadedmetadata' synchronously on assignment.
+          this._pendingSeek = cur.begin;
+          this.audio.src = url;
+        } else {
+          this.audio.currentTime = cur.begin;
+        }
+        break;
+      } catch (e) {
+        console.warn('media overlay: audio load failed', e);
+        cur = this._nextPar(cur);
       }
-    } catch (e) {
-      console.warn('media overlay: audio load failed', e);
+    }
+    if (!cur) { // no playable par left in this chapter
       this.playing = false;
       this._emitState({ playing: false });
       return;
     }
-    this._setActiveElement(par);
-    this._emitTime(par.begin);
+    this._setActiveElement(cur);
+    this._emitTime(cur.begin);
     if (this.playing) {
       try { await this.audio.play(); } catch (e) { console.warn('media overlay: play rejected', e); }
     }
@@ -521,11 +536,18 @@ export class MediaOverlayPlayer {
   }
 
   _finishChapter() {
+    const wasPlaying = this.playing;
     this.playing = false;
     this._clearHighlight();
     this.currentPar = null;
     this._emitState({ playing: false });
     this._emitTime(this.audio.currentTime || 0);
+    // The narration reached the end of this chapter while playing: let the
+    // reader turn to the next chapter (it resumes there). A finish reached
+    // while paused (e.g. a manual seek to the end) does not advance.
+    if (wasPlaying && this.opts.onChapterEnd) {
+      try { this.opts.onChapterEnd(); } catch {}
+    }
   }
 
   _markSeekable(doc) {

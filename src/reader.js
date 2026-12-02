@@ -202,6 +202,7 @@ async function showImagePanel() {
   panel.querySelector('#imgPick').onclick = () => { panel._keep = true; panel.querySelector('#imgFile').click(); };
   panel.querySelector('#imgFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
+    if (R.book.transient) { toast(t('saveFirstToHighlight')); return; }
     try {
       const pos = panel._pos || capturePos(); if (!pos) throw new Error(t('imgNoPos'));
       const blob = await shrinkImage(f);
@@ -322,6 +323,14 @@ async function openEpub(blob, book) {
     if (!text) return;
     R.selAt = Date.now();
     showSelPop(contents, text, (action, color) => {
+      // direct-read books are not in the library: highlights/notes have
+      // nowhere to be kept — the reader stays read-only for them.
+      if ((action === 'highlight' || action === 'note') && book.transient) {
+        toast(t('saveFirstToHighlight'));
+        contents.window.getSelection().removeAllRanges();
+        hideSelPop();
+        return;
+      }
       if (action === 'highlight') {
         const hl = store.addHighlight({ bookId: book.id, text: text.slice(0, 500), cfi: cfiRange, color });
         rendition.annotations.add('highlight', cfiRange, { id: hl.id }, null, 'hl', { fill: color, 'fill-opacity': '0.4' });
@@ -384,6 +393,7 @@ async function initMediaOverlay(blob) {
       onState: st => updateMoUi(st),
       onTime: (cur, dur) => updateMoTime(cur, dur),
       onNavigate: cfi => { try { R.rendition && R.rendition.display(cfi); } catch {} },
+      onChapterEnd: () => moChapterEnd(),
     });
     const hasMo = await mo.loadFromBlob(blob);
     if (!hasMo) { mo.destroy(); return; }
@@ -418,6 +428,22 @@ function syncMoChapter() {
     try { const sec = R.epub.spine.get(contents.sectionIndex); href = (sec && sec.href) || ''; } catch {}
   }
   R.mo.setChapter(href, contents ? contents.document : null, contents);
+}
+
+/* The narration finished a chapter while playing: turn to the next spine
+   section and keep the read-along going (the player's _autoContinue flag
+   makes setChapter resume playback there). Last chapter: nothing to turn
+   to, the narration simply stops. */
+function moChapterEnd() {
+  if (!R || !R.mo || !R.epub || !R.rendition) return;
+  let cur = '';
+  try { const loc = R.rendition.currentLocation(); cur = (loc && loc.start && loc.start.href) || ''; } catch {}
+  const items = (R.epub.spine && R.epub.spine.items) || [];
+  const idx = items.findIndex(it => (it.href || '').split('#')[0] === cur.split('#')[0]);
+  const next = idx >= 0 ? items[idx + 1] : null;
+  if (!next) return;
+  R.mo.resumeNextChapter();
+  try { R.rendition.display(next.href); } catch {}
 }
 
 /* Player UI: a play/pause button + time label in the reader top bar, created
@@ -641,6 +667,11 @@ function maybeShowTxtSel() {
   if (Date.now() - (R.selAt || 0) < 600) return;
   R.selAt = Date.now();
   showSelPop(null, txt, (action, color) => {
+    if ((action === 'highlight' || action === 'note') && R.book.transient) {
+      toast(t('saveFirstToHighlight'));
+      if (sel && sel.removeAllRanges) sel.removeAllRanges(); hideSelPop();
+      return;
+    }
     if (action === 'highlight' || action === 'note') {
       const note = action === 'note' ? (prompt(t('addNote')) || '') : '';
       store.addHighlight({ bookId: R.book.id, text: txt.slice(0, 500), page: R.txtIdx + 1, note, color: action === 'note' ? '#7ec8ff' : color });
@@ -927,9 +958,11 @@ export function closeReader(log = true) {
   if (pn && pn._voiceOff) { pn._voiceOff(); pn._voiceOff = null; }
   clearInterval(R.timer);
   const mins = (Date.now() - R.startedAt) / 60000;
-  if (log) store.logSession(R.book.id, mins, R.pagesTurned);
+  // transient (direct-read) books are not in the library: no session, no
+  // progress or shelf writes — updateBook is a no-op for them anyway.
+  if (log && !R.book.transient) store.logSession(R.book.id, mins, R.pagesTurned);
   savePosition();
-  if (R.book.progress >= 99.5 && R.book.shelf !== 'finished') store.updateBook(R.book.id, { shelf: 'finished' });
+  if (!R.book.transient && R.book.progress >= 99.5 && R.book.shelf !== 'finished') store.updateBook(R.book.id, { shelf: 'finished' });
   try { R.rendition && R.rendition.destroy(); } catch {}
   try { R.epub && R.epub.destroy(); } catch {}
   try { R.pdf && R.pdf.destroy(); } catch {}

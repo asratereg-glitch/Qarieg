@@ -4,7 +4,7 @@ import * as db from './db.js';
 import * as auth from './auth.js';
 import { saveToMyLibrary, getPublicBook, publishExistingBook, deletePublicBook } from './public.js';
 import { t, tr, getLang } from './i18n.js';
-import { authorHTML, openAuthor, findCover, esc, stars, coverHTML, fmtDate, toast, pickBookFile, startReadingBook, requireLogin } from './app.js';
+import { authorHTML, openAuthor, findCover, esc, stars, coverHTML, fmtDate, toast, pickBookFile, startReadingBook, readPublicBookDirect, requireLogin } from './app.js';
 import { findBookHTML } from './findbook.js';
 import { loadMeta, moreByAuthor, similarBooks, relatedBooks, worksByAuthor, cleanSubjects, coverUrl } from './meta.js';
 import { openReader } from './reader.js';
@@ -107,6 +107,7 @@ function draw(view, lib, meta, tok, loading = false, pub = null) {
         ${meta.wantToRead || meta.alreadyRead || meta.currentlyReading ? `<div class="bp-community">🔖 ${nf(meta.wantToRead)} ${tr('عايزين يقروه', 'want to read')} · 📖 ${nf(meta.currentlyReading)} ${tr('بيقروه', 'reading')} · ✅ ${nf(meta.alreadyRead)} ${tr('قروه', 'have read')}</div>` : ''}
         <div class="bp-actions">
           ${lib ? `<button id="readBtn" class="btn btn-primary">▶ ${t('startReading')}</button><button id="attachBtn" class="btn" title="${tr('اختار ملف الكتاب من جهازك', 'Choose the book file from your device')}">📎 ${lib.fileKey ? tr('غيّر الملف', 'Change file') : tr('اربط ملف الكتاب', 'Link book file')}</button>` : ''}
+          ${pub ? `<button id="readDirectBtn" class="btn btn-primary">📖 ${t('readDirect')}</button>` : ''}
           ${!lib ? `<button id="addLibBtn" class="btn btn-primary">＋ ${t(pub ? 'addToMyLibrary' : 'addToLibrary')}</button>` : ''}
           <button id="favBtn" class="btn ${lib && lib.favorite ? 'btn-fav on' : 'btn-fav'}">${lib && lib.favorite ? '❤' : '🤍'} ${tr('المفضلة', 'Favorite')}</button>
           <button id="listsBtn" class="btn">📋 ${tr('القوائم', 'Lists')}${myLists.length ? ` (${myLists.length})` : ''}</button>
@@ -172,6 +173,7 @@ function draw(view, lib, meta, tok, loading = false, pub = null) {
 
   $('#ratingHost', view).appendChild(stars(lib ? lib.rating : 0, true, v => { if (!requireLogin()) return; const c = !lib; need(); store.updateBook(lib.id, { rating: v }); after(c); }));
   const rb = $('#readBtn', view); if (rb) rb.onclick = () => startReadingBook(lib);
+  const rd = $('#readDirectBtn', view); if (rd) rd.onclick = () => readPublicBookDirect(pub);
   const ab = $('#attachBtn', view); if (ab) ab.onclick = async () => { if (await pickBookFile(lib)) renderBookPage(view, arg, kind); };
   const ab2 = $('#addLibBtn', view); if (ab2) ab2.onclick = () => { if (!requireLogin()) return; need(); after(true); };
   $('#favBtn', view).onclick = () => { if (!requireLogin()) return; const c = !lib; need(); const on = store.toggleFavorite(lib.id); toast(on ? '❤ ' + tr('اتضاف للمفضلة', 'Added to favorites') : tr('اتشال من المفضلة', 'Removed from favorites')); after(c); };

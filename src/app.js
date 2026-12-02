@@ -22,7 +22,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.6.1';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -67,6 +67,31 @@ export async function startReadingBook(book) {
   }
   const b = await pickBookFile(book);
   if (b) openReader(b);
+}
+
+/* Direct reading of a public book for anyone: no login, no save. The file is
+   downloaded from the public repo into IndexedDB under a temporary key and
+   opened as a transient book — the reader renders it like any book (Media
+   Overlays included: they load from the same EPUB blob), but nothing is
+   persisted: no progress, highlights, notes, images or sessions. If the
+   user already saved the book, the saved copy opens instead (so their
+   progress and highlights work). */
+export async function readPublicBookDirect(pb) {
+  if (!pb) return;
+  const saved = store.findBookByPublicId(pb.id);
+  if (saved) { startReadingBook(saved); return; }
+  if (!pb.file_path) { // metadata-only book: show the web reference page
+    openReader({ id: 'pub-' + pb.id, title: pb.title, author: pb.author, format: 'web', cover: pb.cover || '', source: 'public', transient: true, shelf: 'reading', progress: 0 });
+    return;
+  }
+  toast(t('loading'));
+  try {
+    const r = await fetch(pub.publicFileUrl(pb.file_path), { cache: 'no-store' });
+    if (!r.ok) throw new Error('download failed');
+    const fileKey = 'file-' + store.uid();
+    await db.putFile(fileKey, await r.blob());
+    openReader({ id: 'pub-' + pb.id, title: pb.title, author: pb.author, format: pb.format || 'epub', cover: pb.cover || '', source: 'public', transient: true, shelf: 'reading', progress: 0, fileKey, public_book_id: pb.id, public_file_path: pb.file_path });
+  } catch (e) { console.error(e); toast('⚠ ' + (e.message || e), 3500); }
 }
 
 /* ---------- helpers ---------- */
@@ -296,6 +321,7 @@ function pubCard(pb, savedId) {
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
       <button class="read-link pub-save-btn">${savedId ? '✓ ' + t('inMyLibrary') : '＋ ' + t('addToMyLibrary')}</button>
+      <button class="read-link pub-read-btn">📖 ${t('readDirect')}</button>
     </div>`;
   el.querySelector('.pub-save-btn').onclick = ev => {
     ev.stopPropagation();
@@ -304,6 +330,7 @@ function pubCard(pb, savedId) {
     ev.currentTarget.textContent = '✓ ' + t('inMyLibrary');
     toast(t('added'));
   };
+  el.querySelector('.pub-read-btn').onclick = ev => { ev.stopPropagation(); readPublicBookDirect(pb); };
   el.onclick = () => { location.hash = '#/pub/' + pb.id; };
   return el;
 }
