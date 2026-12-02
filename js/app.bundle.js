@@ -483,6 +483,7 @@
       navSettings: "\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A",
       navLists: "\u0627\u0644\u0642\u0648\u0627\u0626\u0645",
       navAccount: "\u0627\u0644\u062D\u0633\u0627\u0628",
+      navLogout: "\u062E\u0631\u0648\u062C",
       login: "\u062A\u0633\u062C\u064A\u0644 \u062F\u062E\u0648\u0644",
       signup: "\u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F",
       email: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644",
@@ -602,6 +603,11 @@
       ttsNoVoices: "\u0623\u0635\u0648\u0627\u062A \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0644\u0633\u0647 \u0628\u062A\u062D\u0645\u0651\u0644 \u2014 \u0627\u0642\u0641\u0644 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0648\u0627\u0641\u062A\u062D\u0647\u0627 \u062A\u0627\u0646\u064A",
       ttsNaturalOk: "\u2605 \u0635\u0648\u062A \u0637\u0628\u064A\u0639\u064A",
       ttsNaturalTip: "\u0645\u0641\u064A\u0634 \u0635\u0648\u062A \u0637\u0628\u064A\u0639\u064A \u0644\u0644\u063A\u0629 \u0627\u0644\u0643\u062A\u0627\u0628 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632 \u062F\u0647. \u0639\u0644\u0649 \u0648\u064A\u0646\u062F\u0648\u0632 \u0627\u0641\u062A\u062D \u0642\u0627\u0631\u0626 \u0641\u064A Microsoft Edge \u0648\u062C\u0631\u0628 \u062A\u0627\u0646\u064A \u2014 \u0623\u0635\u0648\u0627\u062A \u0633\u0644\u0645\u0649 \u0648\u0634\u0627\u0643\u0631 \u0627\u0644\u0637\u0628\u064A\u0639\u064A\u0629 \u0644\u0644\u0639\u0631\u0628\u064A \u0628\u062A\u0638\u0647\u0631 \u0641\u064A Edge \u0639\u0644\u0649 \u0648\u064A\u0646\u062F\u0648\u0632\u060C \u0645\u0634 Chrome\u061B \u0639\u0634\u0627\u0646 \u0643\u062F\u0647 \u0645\u0645\u0643\u0646 \u062A\u0644\u0627\u0642\u064A \u0647\u062F\u0649 \u0628\u0633.",
+      moNarrate: "\u0633\u0631\u062F",
+      ttsAuto: "\u0622\u0644\u064A",
+      moTitle: "\u0633\u0631\u062F \u0627\u0644\u0643\u062A\u0627\u0628 \u0627\u0644\u0635\u0648\u062A\u064A \u0627\u0644\u0645\u062F\u0645\u062C \u0641\u064A \u0627\u0644\u0645\u0644\u0641 \u2014 \u062F\u0648\u0633 \u0644\u0644\u062A\u0634\u063A\u064A\u0644 \u0623\u0648 \u0627\u0644\u0625\u064A\u0642\u0627\u0641",
+      ttsTitle: "\u0642\u0631\u0627\u0621\u0629 \u0622\u0644\u064A\u0629 \u0628\u0635\u0648\u062A \u0627\u0644\u062C\u0647\u0627\u0632",
+      moExplain: "\u0627\u0644\u0643\u062A\u0627\u0628 \u062F\u0647 \u0641\u064A\u0647 \u0633\u0631\u062F \u0635\u0648\u062A\u064A \u0645\u062F\u0645\u062C \u{1F3A7} \u062F\u0648\u0633\u0647 \u0639\u0634\u0627\u0646 \u062A\u0633\u0645\u0639 \u0635\u0648\u062A \u0627\u0644\u0643\u062A\u0627\u0628 \u0646\u0641\u0633\u0647 \u2014 \u0648\u{1F50A} \u0622\u0644\u064A \u062F\u064A \u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u062C\u0647\u0627\u0632",
       highlights: "\u0627\u0644\u0647\u0627\u064A\u0644\u0627\u064A\u062A\u0633",
       addNote: "\u0636\u064A\u0641 \u0645\u0644\u0627\u062D\u0638\u0629\u2026",
       noHighlights: "\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u0647\u0627\u064A\u0644\u0627\u064A\u062A\u0633 \u0641\u064A \u0627\u0644\u0643\u062A\u0627\u0628 \u062F\u0647",
@@ -675,6 +681,7 @@
       navSettings: "Settings",
       navLists: "Lists",
       navAccount: "Account",
+      navLogout: "Sign out",
       login: "Log in",
       signup: "Create account",
       email: "Email",
@@ -794,6 +801,11 @@
       ttsNoVoices: "Voices are still loading \u2014 close and reopen settings",
       ttsNaturalOk: "\u2605 Natural voice",
       ttsNaturalTip: "This device has no natural voice for the book language. Salma and Shakir, the natural Egyptian Arabic voices, are available in Edge on Windows, not Chrome, which may be why you only see Hoda.",
+      moNarrate: "Narr.",
+      ttsAuto: "Auto",
+      moTitle: "The book's own embedded narration \u2014 tap to play or pause",
+      ttsTitle: "Device voice reading",
+      moExplain: "This book has embedded narration \u{1F3A7} \u2014 tap it to hear the book's own audio; \u{1F50A} Auto is the device voice",
       highlights: "Highlights",
       addNote: "Add a note\u2026",
       noHighlights: "No highlights in this book yet",
@@ -24730,6 +24742,11 @@ ${suffix}`;
     bindSlider();
     applyLayout(false);
     resetMoUi();
+    const tb = $4("#ttsBtn");
+    if (tb) {
+      tb.textContent = "\u{1F50A} " + t("ttsAuto");
+      tb.title = t("ttsTitle");
+    }
     if (book.format === "web" || !book.fileKey) {
       renderWebRef(book);
       return;
@@ -24969,7 +24986,7 @@ ${suffix}`;
     const btn = $4("#moBtn"), time = $4("#moTime");
     if (btn) {
       btn.style.display = "none";
-      btn.textContent = "\u25B6";
+      btn.textContent = "\u{1F3A7} " + t("moNarrate");
     }
     if (time) {
       time.style.display = "none";
@@ -24983,9 +25000,13 @@ ${suffix}`;
     btn.style.display = show ? "" : "none";
     time.style.display = show ? "" : "none";
     if (!show) return;
-    btn.textContent = st.playing ? "\u23F8" : "\u25B6";
-    btn.title = (st.playing ? "Pause audio" : "Play audio") + (st.totalDuration ? " \xB7 " + formatMoTime(st.totalDuration) + " total" : "");
+    btn.textContent = (st.playing ? "\u23F8 " : "\u{1F3A7} ") + t("moNarrate");
+    btn.title = t("moTitle") + (st.totalDuration ? " \xB7 " + formatMoTime(st.totalDuration) + " total" : "");
     time.textContent = formatMoTime(0) + (st.chapterDuration ? " / " + formatMoTime(st.chapterDuration) : "");
+    if (!R.moExplained) {
+      R.moExplained = true;
+      toast(t("moExplain"), 5e3);
+    }
   }
   function updateMoTime(cur, dur) {
     const time = $4("#moTime");
@@ -25383,8 +25404,8 @@ ${suffix}`;
       const btn = document.createElement("button");
       btn.id = "moBtn";
       btn.className = "icon-btn";
-      btn.textContent = "\u25B6";
-      btn.title = "Play audio";
+      btn.textContent = "\u{1F3A7} " + t("moNarrate");
+      btn.title = t("moTitle");
       btn.style.display = "none";
       btn.onclick = () => {
         if (!R || !R.mo) return;
@@ -27470,7 +27491,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.1";
+  var APP_VERSION = "1.6.2";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -27510,7 +27531,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     });
   }
   async function startReadingBook(book) {
-    if (book.fileKey && book.format !== "web") return openReader(book);
+    if (book.fileKey && book.format !== "web") {
+      const blob = await getFile(book.fileKey).catch(() => null);
+      if (blob) return openReader(book);
+    }
     if (book.source === "public" && book.public_file_path) {
       try {
         const r = await fetch(publicFileUrl(book.public_file_path), { cache: "no-store" });
@@ -27726,8 +27750,9 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
   function updateAccountNav() {
     const link = document.querySelector('#mainnav a[data-route="account"]');
-    if (!link) return;
-    link.textContent = isLoggedIn() ? getLang() === "ar" ? "\u062E\u0631\u0648\u062C" : "Sign out" : getLang() === "ar" ? "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644" : "Sign in";
+    if (link) link.textContent = isLoggedIn() ? getLang() === "ar" ? "\u0627\u0644\u062D\u0633\u0627\u0628" : "Account" : getLang() === "ar" ? "\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644" : "Sign in";
+    const out = document.querySelector("#navLogout");
+    if (out) out.style.display = isLoggedIn() ? "" : "none";
     updatePrivateNavVisibility();
   }
   function requireLogin() {
@@ -28491,10 +28516,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     updateSettingsVisibility();
     updateAccountNav();
     resumePendingLoginAction();
-    const accLink = document.querySelector('#mainnav a[data-route="account"]');
-    if (accLink) accLink.addEventListener("click", async (e) => {
-      if (!isLoggedIn()) return;
+    const outLink = document.querySelector("#navLogout");
+    if (outLink) outLink.addEventListener("click", async (e) => {
       e.preventDefault();
+      if (!isLoggedIn()) return;
       await signOut();
       toast(getLang() === "ar" ? "\u2713 \u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C" : "\u2713 Signed out");
       location.hash = "#/";
