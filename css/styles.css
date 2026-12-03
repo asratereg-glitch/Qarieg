@@ -72,6 +72,9 @@ html[data-device=phone] #mainnav a[data-route="account"]{margin-inline-start:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:.8rem}
 .book-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .15s;position:relative}
 .book-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.pub-del-btn{position:absolute;top:.45rem;inset-inline-end:.45rem;z-index:2;width:2rem;height:2rem;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.92);color:#b91c1c;font-size:.95rem;cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.pub-del-btn:hover{background:#fee2e2}
+.pub-del-btn:disabled{opacity:.5;cursor:default}
 .cover{aspect-ratio:2/3;background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cover img{width:100%;height:100%;object-fit:cover}
 .cover .cover-fallback{font-size:2.6rem;text-align:center;padding:.6rem}
