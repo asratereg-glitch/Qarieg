@@ -27510,7 +27510,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.3";
+  var APP_VERSION = "1.6.4";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -27858,12 +27858,27 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     el.className = "book-card";
     el.innerHTML = `
     <div class="cover">${coverHTML(pb)}</div>
+    ${isAdmin() ? `<button class="pub-del-btn" title="${esc(t("removeFromPublic"))}">\u{1F5D1}\uFE0F</button>` : ""}
     <div class="book-meta">
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
       <button class="read-link pub-save-btn">${savedId ? "\u2713 " + t("inMyLibrary") : "\uFF0B " + t("addToMyLibrary")}</button>
       <button class="read-link pub-read-btn">\u{1F4D6} ${t("readDirect")}</button>
     </div>`;
+    const delBtn = el.querySelector(".pub-del-btn");
+    if (delBtn) delBtn.onclick = async (ev) => {
+      ev.stopPropagation();
+      if (!confirm(t("confirmDeletePublic"))) return;
+      delBtn.disabled = true;
+      try {
+        await deletePublicBook(pb.id);
+        toast(t("removedFromPublic"));
+        route();
+      } catch (e) {
+        toast("\u26A0 " + (e.message || e), 5e3);
+        delBtn.disabled = false;
+      }
+    };
     el.querySelector(".pub-save-btn").onclick = (ev) => {
       ev.stopPropagation();
       if (!requireLogin()) return;
