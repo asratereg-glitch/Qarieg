@@ -22,7 +22,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.3';
+export const APP_VERSION = '1.6.4';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -319,19 +319,35 @@ function bookCard(b, onDelete = null) {
 }
 
 /* ---------- public library (الرئيسية) ---------- */
-/* A public book card: no per-user progress, no delete — a save button
-   instead. Clicking the card opens the public book page (#/pub/<id>). */
+/* A public book card: no per-user progress — a save button instead.
+   Admins get a delete icon on the card (top corner) that removes the book
+   from the public library. Clicking the card opens the public book page (#/pub/<id>). */
 function pubCard(pb, savedId) {
   const el = document.createElement('div');
   el.className = 'book-card';
   el.innerHTML = `
     <div class="cover">${coverHTML(pb)}</div>
+    ${auth.isAdmin() ? `<button class="pub-del-btn" title="${esc(t('removeFromPublic'))}">🗑️</button>` : ''}
     <div class="book-meta">
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
       <button class="read-link pub-save-btn">${savedId ? '✓ ' + t('inMyLibrary') : '＋ ' + t('addToMyLibrary')}</button>
       <button class="read-link pub-read-btn">📖 ${t('readDirect')}</button>
     </div>`;
+  const delBtn = el.querySelector('.pub-del-btn');
+  if (delBtn) delBtn.onclick = async ev => {
+    ev.stopPropagation();
+    if (!confirm(t('confirmDeletePublic'))) return;
+    delBtn.disabled = true;
+    try {
+      await pub.deletePublicBook(pb.id);
+      toast(t('removedFromPublic'));
+      route(); // re-fetch the catalog so the deleted book stays gone
+    } catch (e) {
+      toast('⚠ ' + (e.message || e), 5000);
+      delBtn.disabled = false;
+    }
+  };
   el.querySelector('.pub-save-btn').onclick = ev => {
     ev.stopPropagation();
     if (!requireLogin()) return;
