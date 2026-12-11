@@ -22429,9 +22429,9 @@ ${suffix}`;
         doc = JSON.parse(unb64(j.content));
       } catch {
       }
-      return { sha: j.sha, doc };
+      if (!doc) { try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" }); if (raw.ok) doc = await raw.json(); } catch {} } return { sha: j.sha, doc };
     }
-    return { sha: j.sha || null, doc: null };
+    let doc = null; try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" }); if (raw.ok) doc = await raw.json(); } catch {} return { sha: j.sha || null, doc };
   }
   async function ghPut(path, body, token) {
     return fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}`, {
@@ -22450,7 +22450,7 @@ ${suffix}`;
   var cache = null;
   var cacheAt = 0;
   async function readCatalog() {
-    const r = await fetch(`${RAW}/${CATALOG_PATH}`, { cache: "no-store" });
+    const r = await fetch(`${RAW}/${CATALOG_PATH}?t=${Date.now()}`, { cache: "no-store" });
     if (r.status === 404) return emptyCatalog();
     if (!r.ok) throw new Error("GitHub " + r.status);
     const doc = await r.json();
@@ -22483,7 +22483,7 @@ ${suffix}`;
     const token = requireToken();
     const apply = async () => {
       const cur = await ghGet(CATALOG_PATH, token);
-      const doc = cur.doc && cur.doc.format === "qari-public" ? cur.doc : emptyCatalog();
+      if (cur.sha && !(cur.doc && cur.doc.format === "qari-public" && Array.isArray(cur.doc.books))) throw new Error("تعذّرت قراءة فهرس المكتبة العامة، فلم يتم تغيير أي شيء حتى لا تضيع الكتب الموجودة"); const doc = cur.doc && cur.doc.format === "qari-public" ? cur.doc : emptyCatalog();
       if (!Array.isArray(doc.categories)) doc.categories = [{ ...TRANSLATIONS }];
       if (!Array.isArray(doc.books)) doc.books = [];
       const next2 = mutator(JSON.parse(JSON.stringify(doc)));
@@ -22549,7 +22549,7 @@ ${suffix}`;
       created_at: (/* @__PURE__ */ new Date()).toISOString()
     };
     await writeCatalog((doc) => {
-      doc.books.unshift(row);
+      doc.books = doc.books.filter((b) => b.id !== row.id); doc.books.unshift(row);
       return doc;
     });
     return row;
@@ -26883,7 +26883,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     }
     const doc = JSON.parse(text);
     if (!doc || doc.format !== "qari-sync" || !doc.state || !Array.isArray(doc.state.books)) throw new Error(tt("\u0627\u0644\u0645\u0644\u0641 \u0641\u064A \u0627\u0644\u0631\u064A\u0628\u0648 \u0645\u0634 \u0628\u062A\u0627\u0639 \u0642\u0627\u0631\u0626", "data.json in the repo is not a Qari file"));
-    return { sha: j.sha, doc };
+    if (!doc) { try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" }); if (raw.ok) doc = await raw.json(); } catch {} } return { sha: j.sha, doc };
   }
   async function pushData(sha) {
     const doc = { format: "qari-sync", version: 1, savedAt: (/* @__PURE__ */ new Date()).toISOString(), state: syncState(getState()) };
