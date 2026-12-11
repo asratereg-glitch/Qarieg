@@ -67,7 +67,7 @@ async function ghDelete(path, sha, token) {
 /* ---------- catalog reads (public, no token) ---------- */
 let cache = null, cacheAt = 0;
 async function readCatalog() {
-  const r = await fetch(`${RAW}/${CATALOG_PATH}?t=${Date.now()}`, { cache: 'no-store' });
+  let r = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${CATALOG_PATH}?ref=${BRANCH}`, { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }).catch(() => null); if (!r || !r.ok) r = await fetch(`${RAW}/${CATALOG_PATH}`, { cache: 'no-store' });
   if (r.status === 404) return emptyCatalog();
   if (!r.ok) throw new Error('GitHub ' + r.status);
   const doc = await r.json();
