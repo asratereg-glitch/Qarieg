@@ -47,10 +47,10 @@ async function ghGet(path, token) {
   if (!r.ok) throw new Error(await errOf(r));
   const j = await r.json();
   if (j.type === 'file' && j.encoding === 'base64' && j.content) {
-    let doc = null; try { doc = JSON.parse(unb64(j.content)); } catch {}
+    let doc = null; try { doc = JSON.parse(unb64(j.content)); } catch {} if (!doc) { try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' }); if (raw.ok) doc = await raw.json(); } catch {} }
     return { sha: j.sha, doc };
   }
-  return { sha: j.sha || null, doc: null };
+  let doc = null; try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' }); if (raw.ok) doc = await raw.json(); } catch {} return { sha: j.sha || null, doc };
 }
 async function ghPut(path, body, token) {
   return fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}`, {
@@ -67,7 +67,7 @@ async function ghDelete(path, sha, token) {
 /* ---------- catalog reads (public, no token) ---------- */
 let cache = null, cacheAt = 0;
 async function readCatalog() {
-  const r = await fetch(`${RAW}/${CATALOG_PATH}`, { cache: 'no-store' });
+  const r = await fetch(`${RAW}/${CATALOG_PATH}?t=${Date.now()}`, { cache: 'no-store' });
   if (r.status === 404) return emptyCatalog();
   if (!r.ok) throw new Error('GitHub ' + r.status);
   const doc = await r.json();
@@ -119,7 +119,7 @@ async function writeCatalog(mutator) {
   const token = requireToken();
   const apply = async () => {
     const cur = await ghGet(CATALOG_PATH, token);
-    const doc = cur.doc && cur.doc.format === 'qari-public' ? cur.doc : emptyCatalog();
+    if (cur.sha && !(cur.doc && cur.doc.format === 'qari-public' && Array.isArray(cur.doc.books))) throw new Error('تعذّرت قراءة فهرس المكتبة العامة، فلم يتم تغيير أي شيء حتى لا تضيع الكتب الموجودة'); const doc = cur.doc && cur.doc.format === 'qari-public' ? cur.doc : emptyCatalog(); if (!Array.isArray(doc.categories)) doc.categories = [{ ...TRANSLATIONS }];
     if (!Array.isArray(doc.categories)) doc.categories = [{ ...TRANSLATIONS }];
     if (!Array.isArray(doc.books)) doc.books = [];
     const next = mutator(JSON.parse(JSON.stringify(doc)));
@@ -171,7 +171,7 @@ export async function publishBook({ file, fileName = '', meta, format, categoryI
     ol_key: meta.olKey || '', isbn: meta.isbn || '', year: meta.year || '',
     subjects: meta.subjects || [], created_by: '', created_at: new Date().toISOString(),
   };
-  await writeCatalog(doc => { doc.books.unshift(row); return doc; });
+  await writeCatalog(doc => { doc.books = doc.books.filter(b => b.id !== row.id); doc.books.unshift(row); return doc; });
   return row;
 }
 
