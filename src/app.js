@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.8';
+export const APP_VERSION = '1.6.9';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -343,7 +343,7 @@ function pubCard(pb, savedId) {
     </div>`;
   const delBtn = el.querySelector('.pub-del-btn');
     const coverBtn = el.querySelector('.pub-cover-btn');
-    if (coverBtn) { coverBtn.addEventListener('pointerdown', ev => ev.stopPropagation()); coverBtn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); openCoverDialog(pb, () => render()); }; }
+    if (coverBtn) { coverBtn.addEventListener('pointerdown', ev => ev.stopPropagation()); coverBtn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); openCoverDialog(pb, () => route()); }; }
     if (delBtn) delBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
   if (delBtn) delBtn.onclick = async ev => {
     ev.stopPropagation();

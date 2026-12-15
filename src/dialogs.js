@@ -131,7 +131,7 @@ export function openCoverDialog(pb, onSaved) {
       pb.cover = cover;
       close();
       toast("اتغيّر الغلاف ✓");
-      if (onSaved) onSaved();
+      try { if (onSaved) onSaved(); } catch (e) { /* cover already saved; a refresh error must not report save failure */ }
     } catch (err) {
       saveBtn.disabled = false;
       status.textContent = "معرفناش نحفظ الغلاف: " + ((err && err.message) || err);

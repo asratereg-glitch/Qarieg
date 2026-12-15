@@ -22734,7 +22734,8 @@ ${suffix}`;
     const ext = m[1] === "jpeg" ? "jpg" : m[1];
     const path = "covers/" + String(id).replace(/[^a-zA-Z0-9_-]/g, "-") + "-" + Date.now() + "." + ext;
     const token = requireToken();
-    await ghPut(path, { message: "cover: " + id, content: m[2], branch: BRANCH }, token);
+    const r = await ghPut(path, { message: "cover: " + id, content: m[2], branch: BRANCH }, token);
+    if (!r.ok) throw new Error("cover upload failed: " + r.status);
     return RAW + "/" + path;
   }
   function findSavedBook(input) {
@@ -26507,7 +26508,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   function openListsPicker(getBook2, peekBook, onDone) {
     const m = document.createElement("div");
     m.className = "modal";
-    const render2 = () => {
+    const render = () => {
       const lists = getState().lists;
       m.innerHTML = `<div class="modal-card" style="max-width:420px"><div class="modal-head"><h2>\u{1F4CB} ${tr("\u0623\u0636\u0641 \u0644\u0642\u0627\u0626\u0645\u0629", "Add to list")}</h2><button class="icon-btn" id="lpClose">\u2715</button></div>
       <div id="lpRows">${lists.length ? "" : `<p class="muted">${tr("\u0645\u0639\u0646\u062F\u0643\u0634 \u0642\u0648\u0627\u0626\u0645 \u0644\u0633\u0647. \u0627\u0639\u0645\u0644 \u0623\u0648\u0644 \u0648\u0627\u062D\u062F\u0629:", "No lists yet. Create your first:")}</p>`}</div>
@@ -26527,7 +26528,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
             location.hash = "#/book/" + lib.id;
           } else {
             onDone();
-            render2();
+            render();
           }
         };
         host.appendChild(lab);
@@ -26547,7 +26548,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
           location.hash = "#/book/" + lib.id;
         } else {
           onDone();
-          render2();
+          render();
         }
       };
       m.querySelector("#lpNew").onclick = mk;
@@ -26562,7 +26563,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       }
     });
     document.body.appendChild(m);
-    render2();
+    render();
   }
 
   // src/lists.js
@@ -27644,7 +27645,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
         pb.cover = cover;
         close();
         toast2("\u0627\u062A\u063A\u064A\u0651\u0631 \u0627\u0644\u063A\u0644\u0627\u0641 \u2713");
-        if (onSaved) onSaved();
+        try {
+          if (onSaved) onSaved();
+        } catch (e) {
+        }
       } catch (err) {
         saveBtn.disabled = false;
         status4.textContent = "\u0645\u0639\u0631\u0641\u0646\u0627\u0634 \u0646\u062D\u0641\u0638 \u0627\u0644\u063A\u0644\u0627\u0641: " + (err && err.message || err);
@@ -27864,7 +27868,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.8";
+  var APP_VERSION = "1.6.9";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28236,7 +28240,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       coverBtn.onclick = (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        openCoverDialog(pb, () => render());
+        openCoverDialog(pb, () => route());
       };
     }
     if (delBtn) delBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
