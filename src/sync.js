@@ -7,7 +7,7 @@ const KEY = 'qari.sync';
 const API = 'https://api.github.com';
 const DATA_PATH = 'data.json';
 const MAX_FILE = 40 * 1024 * 1024;
-const PUSH_DELAY = 12000, POLL_MS = 90000;
+const PUSH_DELAY = 2500, POLL_MS = 90000;
 
 let meta = { token: '', owner: '', repo: 'qari-data', sha: null, hash: null, changedAt: 0, lastSync: 0 };
 let status = 'off';           // off | idle | syncing | error | conflict
@@ -91,7 +91,7 @@ async function applyRemote(remote, why) {
   data.settings = Object.assign({}, data.settings || {}, { gbKey: (local.settings && local.settings.gbKey) || '' });
   applying = true;
   try { store.replaceState(data); } finally { applying = false; }
-  meta.sha = remote.sha; meta.hash = hashNow(); meta.lastSync = Date.now(); meta.changedAt = 0; saveMeta();
+  meta.sha = remote.sha; const _remoteHash = canon(syncState(data)); const _mergedProgress = hashNow() !== _remoteHash; meta.hash = _mergedProgress ? _remoteHash : hashNow(); meta.lastSync = Date.now(); meta.changedAt = _mergedProgress ? Date.now() : 0; saveMeta(); if (_mergedProgress) setTimeout(() => syncNow('merged-progress'), 800);
   try { hooks.onApplied(); } catch {}
   lastNote = why || '';
 }
@@ -136,7 +136,7 @@ export async function syncNow(reason = 'manual') {
       if (isEmptyLib() || canon(syncState(remote.doc.state)) === h) await applyRemote(remote, '');
       else if (hooks.confirm(tt('الريبو فيه بيانات والجهاز ده كمان فيه بيانات.\nOK = استخدم بيانات الريبو (بيانات الجهاز بتتحفظ نسخة تقدر تنزلها).\nCancel = ارفع بيانات الجهاز فوق الريبو.', 'The repo has data and this device has data too.\nOK = use the repo data (this device\'s data is kept as a downloadable copy).\nCancel = upload this device\'s data over the repo.')))
         { await applyRemote(remote, tt('اتستخدمت بيانات الريبو', 'Repo data was used')); }
-      else { const p = await pushData(remote.sha); if (p.conflict) rerun = true; }
+      else { store.mergeRemoteProgress(remote.data); const p = await pushData(remote.sha); if (p.conflict) rerun = true; }
     } else if (remote.sha === meta.sha) {
       if (h !== meta.hash) { const p = await pushData(meta.sha); if (p.conflict) rerun = true; }
     } else {                                       // remote changed since our last sync
@@ -209,10 +209,12 @@ function startPolling() {
   pollTimer = setInterval(() => { if (document.visibilityState === 'visible' && !busy) syncNow('poll'); }, POLL_MS);
 }
 
+export async function ensureFresh(maxAgeMs) { if (!meta.token) return; if (Date.now() - (meta.lastSync || 0) > (maxAgeMs || 15000)) await syncNow('open-book'); }
+export function flushSync() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; syncNow('flush'); } }
 export function init() {
   try { const raw = localStorage.getItem(KEY); if (raw) Object.assign(meta, JSON.parse(raw)); } catch {}
   store.onChange(onLocalChange);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); });
-  window.addEventListener('online', () => syncNow('online'));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); else flushSync(); });
+  window.addEventListener('online', () => syncNow('online')); window.addEventListener('pagehide', flushSync);
   if (meta.token) { setStatus('idle'); startPolling(); syncNow('start'); }
 }

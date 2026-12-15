@@ -16,13 +16,14 @@ import * as sync from './sync.js';
 import * as pub from './public.js';
 import * as auth from './auth.js';
 import * as cloudsync from './cloudsync.js';
+import { ensureProgressFresh, confirmDialog, openCoverDialog } from './dialogs.js';
 import { renderAccount, refreshAccountView } from './account.js';
 
 export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.4';
+export const APP_VERSION = '1.6.7';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -53,6 +54,10 @@ export function pickBookFile(book) {
    Public saved books without a local file yet download it from the public
    repo first (lazy download; after that they read offline like any book). */
 export async function startReadingBook(book) {
+  await ensureProgressFresh();
+  const _freshBook = store.getState().books.find(b => b.id === book.id);
+  if (_freshBook) book = _freshBook;
+  store.applyReadingProgressToBook(book);
   if (book.fileKey && book.format !== 'web') {
     // The file may still be downloading (a saved public book downloads
     // lazily in the background): check it is actually on the device first,
@@ -84,6 +89,7 @@ export async function startReadingBook(book) {
    user already saved the book, the saved copy opens instead (so their
    progress and highlights work). */
 export async function readPublicBookDirect(pb) {
+  await ensureProgressFresh();
   if (!pb) return;
   const saved = store.findBookByPublicId(pb.id);
   if (saved) { startReadingBook(saved); return; }
@@ -310,9 +316,10 @@ function bookCard(b, onDelete = null) {
   el.querySelector('.read-link').onclick = ev => { ev.stopPropagation(); startReadingBook(b); };
   el.onclick = () => { location.hash = '#/book/' + b.id; };
   if (onDelete) {
-    el.querySelector('.del-btn').onclick = ev => {
+    el.querySelector('.del-btn').addEventListener('pointerdown', ev => ev.stopPropagation());
+      el.querySelector('.del-btn').onclick = async ev => {
       ev.stopPropagation();
-      if (confirm(tr('تحذف "', 'Remove "') + b.title + tr('" من مكتبتك؟ (التقييم والتعليقات والهايلايتس بتوعه كمان)', '" from your library? Its rating, comments and highlights go too.'))) { store.removeBook(b.id); toast(tr('✓ اتحذف', '✓ Removed')); onDelete(); }
+      if (await confirmDialog(tr('تحذف "', 'Remove "') + b.title + tr('" من مكتبتك؟ (التقييم والتعليقات والهايلايتس بتوعه كمان)', '" from your library? Its rating, comments and highlights go too.'), 'حذف')) { try { store.removeBook(b.id); toast(tr('✓ اتحذف', '✓ Removed')); onDelete(); } catch (e) { toast('معرفناش نحذف الكتاب'); } }
     };
   }
   return el;
@@ -327,7 +334,7 @@ function pubCard(pb, savedId) {
   el.className = 'book-card';
   el.innerHTML = `
     <div class="cover">${coverHTML(pb)}</div>
-    ${auth.isAdmin() ? `<button class="pub-del-btn" title="${esc(t('removeFromPublic'))}">🗑️</button>` : ''}
+    ${auth.isAdmin() ? `<button type="button" class="pub-cover-btn" title="تغيير الغلاف" aria-label="تغيير الغلاف">🖼️</button><button type="button" class="pub-del-btn" aria-label="حذف" title="${esc(t('removeFromPublic'))}">🗑️</button>` : ''}
     <div class="book-meta">
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
@@ -335,9 +342,12 @@ function pubCard(pb, savedId) {
       <button class="read-link pub-read-btn">📖 ${t('readDirect')}</button>
     </div>`;
   const delBtn = el.querySelector('.pub-del-btn');
+    const coverBtn = el.querySelector('.pub-cover-btn');
+    if (coverBtn) { coverBtn.addEventListener('pointerdown', ev => ev.stopPropagation()); coverBtn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); openCoverDialog(pb, () => render()); }; }
+    if (delBtn) delBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
   if (delBtn) delBtn.onclick = async ev => {
     ev.stopPropagation();
-    if (!confirm(t('confirmDeletePublic'))) return;
+    if (!(await confirmDialog(t('confirmDeletePublic'), 'حذف'))) return;
     delBtn.disabled = true;
     try {
       await pub.deletePublicBook(pb.id);

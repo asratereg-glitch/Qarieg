@@ -237,6 +237,7 @@ export async function openReader(book) {
   $('#readerPanel').classList.add('hidden');
   $('#selPop').classList.add('hidden');
 
+  store.applyReadingProgressToBook(book);
   R = {
     book, startedAt: Date.now(), pagesTurned: 0,
     epub: null, rendition: null, pdf: null, pdfPage: 1,
@@ -250,6 +251,10 @@ export async function openReader(book) {
   }, 1000);
 
   bindChrome(); bindSlider(); applyLayout(false);
+  if (!window.__qariProgressFlush) { window.__qariProgressFlush = true;
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPosition(); });
+    window.addEventListener('pagehide', flushPosition);
+    window.addEventListener('beforeunload', flushPosition); }
   resetMoUi(); // EPUB 3 Media Overlays control: hidden until a book with overlays is opened
   // Label the two audio options so they cannot be mixed up: 🎧 سرد is the
   // book's own embedded narration (Media Overlays), 🔊 آلي is the device
@@ -584,6 +589,7 @@ function prev() {
   else if (R.txtPages && R.txtIdx > 0) { R.txtIdx--; renderTxtPage(); }
 }
 
+function flushPosition() { if (R) { clearTimeout(R._saveT); savePosition(); } }
 function savePosition() {
   const patch = {};
   if (R.rendition) {
@@ -603,7 +609,7 @@ function savePosition() {
     patch.location = String(R.txtIdx);
   } else return;
   Object.assign(R.book, patch);
-  store.updateBook(R.book.id, patch);
+  store.saveReadingProgress(R.book, patch);
 }
 
 function updateProgress() {

@@ -7,7 +7,7 @@ import { supabase } from './supabase.js';
 import * as auth from './auth.js';
 
 const KEY = 'qari.cloud';
-const PUSH_DELAY = 10000, POLL_MS = 90000;
+const PUSH_DELAY = 2500, POLL_MS = 90000;
 
 let meta = { userId: '', lastSync: 0, lastHash: null, changedAt: 0, cloudUpdatedAt: 0 };
 let status = 'off';           // off | idle | syncing | error
@@ -71,8 +71,10 @@ async function applyCloud(row) {
   data.settings = Object.assign({}, data.settings || {}, { gbKey: (local.settings && local.settings.gbKey) || '' });
   applying = true;
   try { store.replaceState(data); } finally { applying = false; }
-  meta.lastHash = hashNow(); meta.lastSync = Date.now();
-  meta.cloudUpdatedAt = Date.parse(row.updated_at) || Date.now(); meta.changedAt = 0; saveMeta();
+  const _remoteHash = canon(syncState(data)); const _mergedProgress = hashNow() !== _remoteHash;
+  meta.lastHash = _mergedProgress ? _remoteHash : hashNow(); meta.lastSync = Date.now();
+  meta.cloudUpdatedAt = Date.parse(row.updated_at) || Date.now(); meta.changedAt = _mergedProgress ? Date.now() : 0; saveMeta();
+  if (_mergedProgress) setTimeout(() => syncNow('merged-progress'), 800);
   try { hooks.onApplied(); } catch {}
   lastNote = tt('اتحمّلت بياناتك من السحابة', 'Your cloud data was loaded');
 }
@@ -96,7 +98,7 @@ export async function syncNow(reason = 'manual') {
       // First sync on this device and both sides have data: ask.
       if (hooks.confirm(tt('السحابة فيها بيانات والجهاز ده كمان فيه بيانات.\nOK = استخدم بيانات السحابة (بيانات الجهاز بتتحفظ نسخة تقدر تنزلها من التصدير).\nCancel = ارفع بيانات الجهاز فوق السحابة.', 'The cloud has data and this device has data too.\nOK = use the cloud data (this device data can be exported first from Settings).\nCancel = upload this device data over the cloud.')))
         await applyCloud(row);
-      else await pushCloud();
+      else { store.mergeRemoteProgress(row.data); await pushCloud(); }
     } else {
       const cloudAt = Date.parse(row.updated_at) || 0;
       const dirty = h !== meta.lastHash;
@@ -139,10 +141,12 @@ export function onAuthChange() {
   else { setStatus('off'); lastError = ''; lastNote = ''; resetMetaFor(''); emit(); }
 }
 
+export async function ensureFresh(maxAgeMs) { if (!myId()) return; if (Date.now() - (meta.lastSync || 0) > (maxAgeMs || 15000)) await syncNow('open-book'); }
+export function flushSync() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; syncNow('flush'); } }
 export function init() {
   try { const raw = localStorage.getItem(KEY); if (raw) Object.assign(meta, JSON.parse(raw)); } catch {}
   store.onChange(onLocalChange);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); });
-  window.addEventListener('online', () => syncNow('online'));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); else flushSync(); });
+  window.addEventListener('online', () => syncNow('online')); window.addEventListener('pagehide', flushSync);
   if (myId()) { setStatus('idle'); startPolling(); syncNow('start'); }
 }

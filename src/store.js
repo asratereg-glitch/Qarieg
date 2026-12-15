@@ -8,7 +8,7 @@ const DEFAULTS = () => ({
     fontFamily: 'auto', flow: 'paginated', ttsVoice: '', ttsVoices: {}, ttsRate: 1,
     goalYear: 24, goalMonth: 2, uiLangToggled: false, gbKey: '', layout: 'auto', findSites: [],
   },
-  books: [],            // {id,title,author,format,cover,fileKey,source,addedAt,shelf,customShelves:[],progress,location,totalPages,currentPage,rating,review,subjects,isbn,finishedAt}
+  books: [], readingProgress: {},            // {id,title,author,format,cover,fileKey,source,addedAt,shelf,customShelves:[],progress,location,totalPages,currentPage,rating,review,subjects,isbn,finishedAt}
   customShelves: [],    // ["رف كذا"]
   highlights: [],       // {id,bookId,text,note,cfi,page,color,createdAt}
   sessions: [],         // {bookId,start,end,minutes,pages}
@@ -34,6 +34,7 @@ export function load() {
       state.settings = Object.assign(DEFAULTS().settings, parsed.settings || {});
     }
   } catch (e) { console.warn('state load failed, starting fresh', e); }
+  applyReadingProgressToState(state, readingProgressFromState(state));
   return state;
 }
 export function save() {
@@ -199,6 +200,7 @@ export function importJSON(jsonText) {
     inc.forEach(x => { if (x && x.id && !map.has(x.id)) { map.set(x.id, x); cur.push(x); } });
   };
   mergeById(state.books, data.books || []);
+  applyReadingProgressToState(state, mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data)));
   mergeById(state.highlights, data.highlights || []);
   mergeById(state.sessions, data.sessions || []);
   mergeById(state.comments, data.comments || []);
@@ -217,11 +219,90 @@ export function importJSON(jsonText) {
   save();
 }
 
+
+/* Reading progress also lives in state.readingProgress, keyed by private
+   book id and 'pub:<public_book_id>'. Public books read directly are
+   transient (not in state.books), so progress on the book object alone
+   was lost. Entries carry updatedAt for per-book newest-wins merge. */
+export function progressKeys(book) {
+  const keys = []; if (!book) return keys;
+  const id = String(book.id || '');
+  if (id.startsWith('pub-')) keys.push('pub:' + id.slice(4));
+  else if (id) keys.push(id);
+  if (book.public_book_id) keys.push('pub:' + book.public_book_id);
+  return [...new Set(keys)];
+}
+function progressEntry(book, updatedAt) {
+  if (!book || (!book.progress && !book.location && !book.currentPage)) return null;
+  return { progress: book.progress || 0, location: book.location || '',
+    currentPage: book.currentPage || 0, currentChapter: book.currentChapter || 0,
+    lastRead: book.lastRead || '', updatedAt: updatedAt || 0 };
+}
+export function mergeReadingProgress(a, b) {
+  const out = {};
+  for (const src of [a, b]) {
+    if (!src || typeof src !== 'object') continue;
+    for (const [k, v] of Object.entries(src)) {
+      if (!v || typeof v !== 'object') continue;
+      if (!out[k] || (v.updatedAt || 0) >= (out[k].updatedAt || 0)) out[k] = { ...v };
+    }
+  }
+  return out;
+}
+export function readingProgressFromState(s) {
+  let map = mergeReadingProgress(s && s.readingProgress, null);
+  for (const b of (s && s.books) || []) {
+    const ts = b.progressUpdatedAt || Date.parse(b.lastRead || '') || 0;
+    const e = progressEntry(b, ts); if (!e) continue;
+    const add = {}; for (const k of progressKeys(b)) add[k] = e;
+    map = mergeReadingProgress(map, add);
+  }
+  return map;
+}
+function newestEntry(map, book) {
+  let best = null;
+  for (const k of progressKeys(book)) { const e = map && map[k];
+    if (e && (!best || (e.updatedAt || 0) >= (best.updatedAt || 0))) best = e; }
+  return best;
+}
+function applyEntry(book, e) {
+  book.progress = e.progress || 0; book.location = e.location || '';
+  book.currentPage = e.currentPage || 0; book.currentChapter = e.currentChapter || 0;
+  if (e.lastRead) book.lastRead = e.lastRead;
+  book.progressUpdatedAt = e.updatedAt || 0;
+}
+export function applyReadingProgressToState(s, map) {
+  if (!s) return s; s.readingProgress = map || {};
+  for (const b of s.books || []) { const e = newestEntry(s.readingProgress, b);
+    if (e && (e.updatedAt || 0) >= (b.progressUpdatedAt || 0)) applyEntry(b, e); }
+  return s;
+}
+export function applyReadingProgressToBook(book) {
+  const e = newestEntry(state.readingProgress, book);
+  if (e && (e.updatedAt || 0) >= (book.progressUpdatedAt || 0)) applyEntry(book, e);
+  return book;
+}
+export function saveReadingProgress(book, patch) {
+  const entry = { progress: patch.progress || 0, location: patch.location || '',
+    currentPage: patch.currentPage || 0, currentChapter: patch.currentChapter || 0,
+    lastRead: patch.lastRead || new Date().toISOString(), updatedAt: Date.now() };
+  if (!state.readingProgress || typeof state.readingProgress !== 'object') state.readingProgress = {};
+  for (const k of progressKeys(book)) state.readingProgress[k] = entry;
+  Object.assign(book, patch, { progressUpdatedAt: entry.updatedAt });
+  const saved = (state.books || []).find(b => b.id === book.id)
+    || (book.public_book_id ? (state.books || []).find(b => b.public_book_id === book.public_book_id) : null);
+  if (saved && saved !== book) Object.assign(saved, patch, { progressUpdatedAt: entry.updatedAt });
+  save(); return entry;
+}
+
 /* ---- full snapshot / restore (database file) ---- */
+export function mergeRemoteProgress(data) { const m = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {})); applyReadingProgressToState(state, m); save(); return m; }
 export function snapshot() { return JSON.parse(JSON.stringify(state)); }
 export function replaceState(data) {
+  const mergedProgress = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {}));
   if (!data || !Array.isArray(data.books)) throw new Error('not a qari database');
   state = Object.assign(DEFAULTS(), data);
   state.settings = Object.assign(DEFAULTS().settings, data.settings || {});
+  applyReadingProgressToState(state, mergedProgress);
   save();
 }

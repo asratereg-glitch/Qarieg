@@ -13,6 +13,8 @@
     addCustomShelf: () => addCustomShelf,
     addHighlight: () => addHighlight,
     addImage: () => addImage,
+    applyReadingProgressToBook: () => applyReadingProgressToBook,
+    applyReadingProgressToState: () => applyReadingProgressToState,
     badgeList: () => badgeList,
     bookComments: () => bookComments,
     bookHighlights: () => bookHighlights,
@@ -37,7 +39,11 @@
     listsOfBook: () => listsOfBook,
     load: () => load,
     logSession: () => logSession,
+    mergeReadingProgress: () => mergeReadingProgress,
+    mergeRemoteProgress: () => mergeRemoteProgress,
     onChange: () => onChange,
+    progressKeys: () => progressKeys,
+    readingProgressFromState: () => readingProgressFromState,
     recheckAchievements: () => recheckAchievements,
     removeBook: () => removeBook,
     removeComment: () => removeComment,
@@ -46,6 +52,7 @@
     removeImage: () => removeImage,
     replaceState: () => replaceState,
     save: () => save,
+    saveReadingProgress: () => saveReadingProgress,
     sessionsThisYear: () => sessionsThisYear,
     setMeta: () => setMeta,
     snapshot: () => snapshot,
@@ -79,6 +86,7 @@
       findSites: []
     },
     books: [],
+    readingProgress: {},
     // {id,title,author,format,cover,fileKey,source,addedAt,shelf,customShelves:[],progress,location,totalPages,currentPage,rating,review,subjects,isbn,finishedAt}
     customShelves: [],
     // ["رف كذا"]
@@ -115,6 +123,7 @@
     } catch (e) {
       console.warn("state load failed, starting fresh", e);
     }
+    applyReadingProgressToState(state, readingProgressFromState(state));
     return state;
   }
   function save() {
@@ -419,6 +428,7 @@
       });
     };
     mergeById(state.books, data.books || []);
+    applyReadingProgressToState(state, mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data)));
     mergeById(state.highlights, data.highlights || []);
     mergeById(state.sessions, data.sessions || []);
     mergeById(state.comments, data.comments || []);
@@ -445,13 +455,111 @@
     recheckAchievements();
     save();
   }
+  function progressKeys(book) {
+    const keys = [];
+    if (!book) return keys;
+    const id = String(book.id || "");
+    if (id.startsWith("pub-")) keys.push("pub:" + id.slice(4));
+    else if (id) keys.push(id);
+    if (book.public_book_id) keys.push("pub:" + book.public_book_id);
+    return [...new Set(keys)];
+  }
+  function progressEntry(book, updatedAt) {
+    if (!book || !book.progress && !book.location && !book.currentPage) return null;
+    return {
+      progress: book.progress || 0,
+      location: book.location || "",
+      currentPage: book.currentPage || 0,
+      currentChapter: book.currentChapter || 0,
+      lastRead: book.lastRead || "",
+      updatedAt: updatedAt || 0
+    };
+  }
+  function mergeReadingProgress(a, b) {
+    const out = {};
+    for (const src of [a, b]) {
+      if (!src || typeof src !== "object") continue;
+      for (const [k, v] of Object.entries(src)) {
+        if (!v || typeof v !== "object") continue;
+        if (!out[k] || (v.updatedAt || 0) >= (out[k].updatedAt || 0)) out[k] = { ...v };
+      }
+    }
+    return out;
+  }
+  function readingProgressFromState(s) {
+    let map = mergeReadingProgress(s && s.readingProgress, null);
+    for (const b of s && s.books || []) {
+      const ts = b.progressUpdatedAt || Date.parse(b.lastRead || "") || 0;
+      const e = progressEntry(b, ts);
+      if (!e) continue;
+      const add = {};
+      for (const k of progressKeys(b)) add[k] = e;
+      map = mergeReadingProgress(map, add);
+    }
+    return map;
+  }
+  function newestEntry(map, book) {
+    let best = null;
+    for (const k of progressKeys(book)) {
+      const e = map && map[k];
+      if (e && (!best || (e.updatedAt || 0) >= (best.updatedAt || 0))) best = e;
+    }
+    return best;
+  }
+  function applyEntry(book, e) {
+    book.progress = e.progress || 0;
+    book.location = e.location || "";
+    book.currentPage = e.currentPage || 0;
+    book.currentChapter = e.currentChapter || 0;
+    if (e.lastRead) book.lastRead = e.lastRead;
+    book.progressUpdatedAt = e.updatedAt || 0;
+  }
+  function applyReadingProgressToState(s, map) {
+    if (!s) return s;
+    s.readingProgress = map || {};
+    for (const b of s.books || []) {
+      const e = newestEntry(s.readingProgress, b);
+      if (e && (e.updatedAt || 0) >= (b.progressUpdatedAt || 0)) applyEntry(b, e);
+    }
+    return s;
+  }
+  function applyReadingProgressToBook(book) {
+    const e = newestEntry(state.readingProgress, book);
+    if (e && (e.updatedAt || 0) >= (book.progressUpdatedAt || 0)) applyEntry(book, e);
+    return book;
+  }
+  function saveReadingProgress(book, patch) {
+    const entry = {
+      progress: patch.progress || 0,
+      location: patch.location || "",
+      currentPage: patch.currentPage || 0,
+      currentChapter: patch.currentChapter || 0,
+      lastRead: patch.lastRead || (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: Date.now()
+    };
+    if (!state.readingProgress || typeof state.readingProgress !== "object") state.readingProgress = {};
+    for (const k of progressKeys(book)) state.readingProgress[k] = entry;
+    Object.assign(book, patch, { progressUpdatedAt: entry.updatedAt });
+    const saved = (state.books || []).find((b) => b.id === book.id) || (book.public_book_id ? (state.books || []).find((b) => b.public_book_id === book.public_book_id) : null);
+    if (saved && saved !== book) Object.assign(saved, patch, { progressUpdatedAt: entry.updatedAt });
+    save();
+    return entry;
+  }
+  function mergeRemoteProgress(data) {
+    const m = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {}));
+    applyReadingProgressToState(state, m);
+    save();
+    return m;
+  }
   function snapshot() {
     return JSON.parse(JSON.stringify(state));
   }
   function replaceState(data) {
+    const mergedProgress = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {}));
     if (!data || !Array.isArray(data.books)) throw new Error("not a qari database");
     state = Object.assign(DEFAULTS(), data);
     state.settings = Object.assign(DEFAULTS().settings, data.settings || {});
+    applyReadingProgressToState(state, mergedProgress);
     save();
   }
 
@@ -22424,14 +22532,27 @@ ${suffix}`;
     if (!r.ok) throw new Error(await errOf(r));
     const j = await r.json();
     if (j.type === "file" && j.encoding === "base64" && j.content) {
-      let doc = null;
+      let doc2 = null;
       try {
-        doc = JSON.parse(unb64(j.content));
+        doc2 = JSON.parse(unb64(j.content));
       } catch {
       }
-      if (!doc) { try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" }); if (raw.ok) doc = await raw.json(); } catch {} } return { sha: j.sha, doc };
+      if (!doc2) {
+        try {
+          const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" });
+          if (raw.ok) doc2 = await raw.json();
+        } catch {
+        }
+      }
+      return { sha: j.sha, doc: doc2 };
     }
-    let doc = null; try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" }); if (raw.ok) doc = await raw.json(); } catch {} return { sha: j.sha || null, doc };
+    let doc = null;
+    try {
+      const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" });
+      if (raw.ok) doc = await raw.json();
+    } catch {
+    }
+    return { sha: j.sha || null, doc };
   }
   async function ghPut(path, body, token) {
     return fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}`, {
@@ -22450,7 +22571,8 @@ ${suffix}`;
   var cache = null;
   var cacheAt = 0;
   async function readCatalog() {
-    let r = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${CATALOG_PATH}?ref=${BRANCH}`, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }).catch(() => null); if (!r || !r.ok) r = await fetch(`${RAW}/${CATALOG_PATH}`, { cache: "no-store" });
+    let r = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${CATALOG_PATH}?ref=${BRANCH}`, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }).catch(() => null);
+    if (!r || !r.ok) r = await fetch(`${RAW}/${CATALOG_PATH}`, { cache: "no-store" });
     if (r.status === 404) return emptyCatalog();
     if (!r.ok) throw new Error("GitHub " + r.status);
     const doc = await r.json();
@@ -22483,7 +22605,9 @@ ${suffix}`;
     const token = requireToken();
     const apply = async () => {
       const cur = await ghGet(CATALOG_PATH, token);
-      if (cur.sha && !(cur.doc && cur.doc.format === "qari-public" && Array.isArray(cur.doc.books))) throw new Error("تعذّرت قراءة فهرس المكتبة العامة، فلم يتم تغيير أي شيء حتى لا تضيع الكتب الموجودة"); const doc = cur.doc && cur.doc.format === "qari-public" ? cur.doc : emptyCatalog();
+      if (cur.sha && !(cur.doc && cur.doc.format === "qari-public" && Array.isArray(cur.doc.books))) throw new Error("\u062A\u0639\u0630\u0651\u0631\u062A \u0642\u0631\u0627\u0621\u0629 \u0641\u0647\u0631\u0633 \u0627\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629\u060C \u0641\u0644\u0645 \u064A\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u0623\u064A \u0634\u064A\u0621 \u062D\u062A\u0649 \u0644\u0627 \u062A\u0636\u064A\u0639 \u0627\u0644\u0643\u062A\u0628 \u0627\u0644\u0645\u0648\u062C\u0648\u062F\u0629");
+      const doc = cur.doc && cur.doc.format === "qari-public" ? cur.doc : emptyCatalog();
+      if (!Array.isArray(doc.categories)) doc.categories = [{ ...TRANSLATIONS }];
       if (!Array.isArray(doc.categories)) doc.categories = [{ ...TRANSLATIONS }];
       if (!Array.isArray(doc.books)) doc.books = [];
       const next2 = mutator(JSON.parse(JSON.stringify(doc)));
@@ -22549,7 +22673,8 @@ ${suffix}`;
       created_at: (/* @__PURE__ */ new Date()).toISOString()
     };
     await writeCatalog((doc) => {
-      doc.books = doc.books.filter((b) => b.id !== row.id); doc.books.unshift(row);
+      doc.books = doc.books.filter((b) => b.id !== row.id);
+      doc.books.unshift(row);
       return doc;
     });
     return row;
@@ -22588,6 +22713,29 @@ ${suffix}`;
       }
     }
     return true;
+  }
+  async function updatePublicBookCover(id, coverValue) {
+    let found = false;
+    requireToken();
+    await writeCatalog((doc) => {
+      const b = doc.books.find((x) => x.id === id);
+      if (b) {
+        found = true;
+        b.cover = coverValue;
+      }
+      return doc;
+    });
+    if (!found) throw new Error("book not found in catalog");
+    return true;
+  }
+  async function uploadPublicCover(id, dataUrl) {
+    const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(dataUrl || "");
+    if (!m) throw new Error("invalid cover image");
+    const ext = m[1] === "jpeg" ? "jpg" : m[1];
+    const path = "covers/" + String(id).replace(/[^a-zA-Z0-9_-]/g, "-") + "-" + Date.now() + "." + ext;
+    const token = requireToken();
+    await ghPut(path, { message: "cover: " + id, content: m[2], branch: BRANCH }, token);
+    return RAW + "/" + path;
   }
   function findSavedBook(input) {
     const st = getState();
@@ -24735,6 +24883,7 @@ ${suffix}`;
     $4("#readerTitle").textContent = book.title;
     $4("#readerPanel").classList.add("hidden");
     $4("#selPop").classList.add("hidden");
+    applyReadingProgressToBook(book);
     R = {
       book,
       startedAt: Date.now(),
@@ -24760,6 +24909,14 @@ ${suffix}`;
     bindChrome();
     bindSlider();
     applyLayout(false);
+    if (!window.__qariProgressFlush) {
+      window.__qariProgressFlush = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") flushPosition();
+      });
+      window.addEventListener("pagehide", flushPosition);
+      window.addEventListener("beforeunload", flushPosition);
+    }
     resetMoUi();
     const tb = $4("#ttsBtn");
     if (tb) {
@@ -25153,6 +25310,12 @@ ${suffix}`;
       renderTxtPage();
     }
   }
+  function flushPosition() {
+    if (R) {
+      clearTimeout(R._saveT);
+      savePosition();
+    }
+  }
   function savePosition() {
     const patch = {};
     if (R.rendition) {
@@ -25172,7 +25335,7 @@ ${suffix}`;
       patch.location = String(R.txtIdx);
     } else return;
     Object.assign(R.book, patch);
-    updateBook(R.book.id, patch);
+    saveReadingProgress(R.book, patch);
   }
   function updateProgress() {
     if (!R) return;
@@ -26344,7 +26507,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   function openListsPicker(getBook2, peekBook, onDone) {
     const m = document.createElement("div");
     m.className = "modal";
-    const render = () => {
+    const render2 = () => {
       const lists = getState().lists;
       m.innerHTML = `<div class="modal-card" style="max-width:420px"><div class="modal-head"><h2>\u{1F4CB} ${tr("\u0623\u0636\u0641 \u0644\u0642\u0627\u0626\u0645\u0629", "Add to list")}</h2><button class="icon-btn" id="lpClose">\u2715</button></div>
       <div id="lpRows">${lists.length ? "" : `<p class="muted">${tr("\u0645\u0639\u0646\u062F\u0643\u0634 \u0642\u0648\u0627\u0626\u0645 \u0644\u0633\u0647. \u0627\u0639\u0645\u0644 \u0623\u0648\u0644 \u0648\u0627\u062D\u062F\u0629:", "No lists yet. Create your first:")}</p>`}</div>
@@ -26364,7 +26527,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
             location.hash = "#/book/" + lib.id;
           } else {
             onDone();
-            render();
+            render2();
           }
         };
         host.appendChild(lab);
@@ -26384,7 +26547,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
           location.hash = "#/book/" + lib.id;
         } else {
           onDone();
-          render();
+          render2();
         }
       };
       m.querySelector("#lpNew").onclick = mk;
@@ -26399,7 +26562,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       }
     });
     document.body.appendChild(m);
-    render();
+    render2();
   }
 
   // src/lists.js
@@ -26779,7 +26942,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   var API2 = "https://api.github.com";
   var DATA_PATH = "data.json";
   var MAX_FILE2 = 40 * 1024 * 1024;
-  var PUSH_DELAY = 12e3;
+  var PUSH_DELAY = 2500;
   var POLL_MS = 9e4;
   var meta = { token: "", owner: "", repo: "qari-data", sha: null, hash: null, changedAt: 0, lastSync: 0 };
   var status2 = "off";
@@ -26883,7 +27046,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     }
     const doc = JSON.parse(text);
     if (!doc || doc.format !== "qari-sync" || !doc.state || !Array.isArray(doc.state.books)) throw new Error(tt("\u0627\u0644\u0645\u0644\u0641 \u0641\u064A \u0627\u0644\u0631\u064A\u0628\u0648 \u0645\u0634 \u0628\u062A\u0627\u0639 \u0642\u0627\u0631\u0626", "data.json in the repo is not a Qari file"));
-    if (!doc) { try { const raw = await fetch(`${API}/repos/${OWNER}/${REPO}/contents/${enc(path)}?ref=${BRANCH}`, { headers: ghHeaders(token, { Accept: "application/vnd.github.raw+json" }), cache: "no-store" }); if (raw.ok) doc = await raw.json(); } catch {} } return { sha: j.sha, doc };
+    return { sha: j.sha, doc };
   }
   async function pushData(sha) {
     const doc = { format: "qari-sync", version: 1, savedAt: (/* @__PURE__ */ new Date()).toISOString(), state: syncState(getState()) };
@@ -26914,10 +27077,13 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       applying = false;
     }
     meta.sha = remote.sha;
-    meta.hash = hashNow();
+    const _remoteHash = canon(syncState(data));
+    const _mergedProgress = hashNow() !== _remoteHash;
+    meta.hash = _mergedProgress ? _remoteHash : hashNow();
     meta.lastSync = Date.now();
-    meta.changedAt = 0;
+    meta.changedAt = _mergedProgress ? Date.now() : 0;
     saveMeta();
+    if (_mergedProgress) setTimeout(() => syncNow("merged-progress"), 800);
     try {
       hooks.onApplied();
     } catch {
@@ -26978,6 +27144,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
         else if (hooks.confirm(tt("\u0627\u0644\u0631\u064A\u0628\u0648 \u0641\u064A\u0647 \u0628\u064A\u0627\u0646\u0627\u062A \u0648\u0627\u0644\u062C\u0647\u0627\u0632 \u062F\u0647 \u0643\u0645\u0627\u0646 \u0641\u064A\u0647 \u0628\u064A\u0627\u0646\u0627\u062A.\nOK = \u0627\u0633\u062A\u062E\u062F\u0645 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0631\u064A\u0628\u0648 (\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062C\u0647\u0627\u0632 \u0628\u062A\u062A\u062D\u0641\u0638 \u0646\u0633\u062E\u0629 \u062A\u0642\u062F\u0631 \u062A\u0646\u0632\u0644\u0647\u0627).\nCancel = \u0627\u0631\u0641\u0639 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062C\u0647\u0627\u0632 \u0641\u0648\u0642 \u0627\u0644\u0631\u064A\u0628\u0648.", "The repo has data and this device has data too.\nOK = use the repo data (this device's data is kept as a downloadable copy).\nCancel = upload this device's data over the repo."))) {
           await applyRemote(remote, tt("\u0627\u062A\u0633\u062A\u062E\u062F\u0645\u062A \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0631\u064A\u0628\u0648", "Repo data was used"));
         } else {
+          mergeRemoteProgress(remote.data);
           const p = await pushData(remote.sha);
           if (p.conflict) rerun = true;
         }
@@ -27081,6 +27248,17 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       if (document.visibilityState === "visible" && !busy) syncNow("poll");
     }, POLL_MS);
   }
+  async function ensureFresh(maxAgeMs) {
+    if (!meta.token) return;
+    if (Date.now() - (meta.lastSync || 0) > (maxAgeMs || 15e3)) await syncNow("open-book");
+  }
+  function flushSync() {
+    if (pushTimer) {
+      clearTimeout(pushTimer);
+      pushTimer = null;
+      syncNow("flush");
+    }
+  }
   function init2() {
     try {
       const raw = localStorage.getItem(KEY2);
@@ -27090,8 +27268,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     onChange(onLocalChange);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") syncNow("visible");
+      else flushSync();
     });
     window.addEventListener("online", () => syncNow("online"));
+    window.addEventListener("pagehide", flushSync);
     if (meta.token) {
       setStatus("idle");
       startPolling();
@@ -27101,7 +27281,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
 
   // src/cloudsync.js
   var KEY3 = "qari.cloud";
-  var PUSH_DELAY2 = 1e4;
+  var PUSH_DELAY2 = 2500;
   var POLL_MS2 = 9e4;
   var meta2 = { userId: "", lastSync: 0, lastHash: null, changedAt: 0, cloudUpdatedAt: 0 };
   var status3 = "off";
@@ -27190,11 +27370,14 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     } finally {
       applying2 = false;
     }
-    meta2.lastHash = hashNow2();
+    const _remoteHash = canon2(syncState2(data));
+    const _mergedProgress = hashNow2() !== _remoteHash;
+    meta2.lastHash = _mergedProgress ? _remoteHash : hashNow2();
     meta2.lastSync = Date.now();
     meta2.cloudUpdatedAt = Date.parse(row.updated_at) || Date.now();
-    meta2.changedAt = 0;
+    meta2.changedAt = _mergedProgress ? Date.now() : 0;
     saveMeta2();
+    if (_mergedProgress) setTimeout(() => syncNow2("merged-progress"), 800);
     try {
       hooks2.onApplied();
     } catch {
@@ -27230,7 +27413,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       } else if (!meta2.lastSync && !isEmptyLib2()) {
         if (hooks2.confirm(tt2("\u0627\u0644\u0633\u062D\u0627\u0628\u0629 \u0641\u064A\u0647\u0627 \u0628\u064A\u0627\u0646\u0627\u062A \u0648\u0627\u0644\u062C\u0647\u0627\u0632 \u062F\u0647 \u0643\u0645\u0627\u0646 \u0641\u064A\u0647 \u0628\u064A\u0627\u0646\u0627\u062A.\nOK = \u0627\u0633\u062A\u062E\u062F\u0645 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0633\u062D\u0627\u0628\u0629 (\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062C\u0647\u0627\u0632 \u0628\u062A\u062A\u062D\u0641\u0638 \u0646\u0633\u062E\u0629 \u062A\u0642\u062F\u0631 \u062A\u0646\u0632\u0644\u0647\u0627 \u0645\u0646 \u0627\u0644\u062A\u0635\u062F\u064A\u0631).\nCancel = \u0627\u0631\u0641\u0639 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062C\u0647\u0627\u0632 \u0641\u0648\u0642 \u0627\u0644\u0633\u062D\u0627\u0628\u0629.", "The cloud has data and this device has data too.\nOK = use the cloud data (this device data can be exported first from Settings).\nCancel = upload this device data over the cloud.")))
           await applyCloud(row);
-        else await pushCloud();
+        else {
+          mergeRemoteProgress(row.data);
+          await pushCloud();
+        }
       } else {
         const cloudAt = Date.parse(row.updated_at) || 0;
         const dirty = h !== meta2.lastHash;
@@ -27282,6 +27468,17 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       emit3();
     }
   }
+  async function ensureFresh2(maxAgeMs) {
+    if (!myId()) return;
+    if (Date.now() - (meta2.lastSync || 0) > (maxAgeMs || 15e3)) await syncNow2("open-book");
+  }
+  function flushSync2() {
+    if (pushTimer2) {
+      clearTimeout(pushTimer2);
+      pushTimer2 = null;
+      syncNow2("flush");
+    }
+  }
   function init3() {
     try {
       const raw = localStorage.getItem(KEY3);
@@ -27291,13 +27488,170 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     onChange(onLocalChange2);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") syncNow2("visible");
+      else flushSync2();
     });
     window.addEventListener("online", () => syncNow2("online"));
+    window.addEventListener("pagehide", flushSync2);
     if (myId()) {
       setStatus2("idle");
       startPolling2();
       syncNow2("start");
     }
+  }
+
+  // src/dialogs.js
+  function toast2(msg) {
+    const el = document.querySelector("#toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(toast2._t);
+    toast2._t = setTimeout(() => el.classList.add("hidden"), 2600);
+  }
+  var _freshInFlight = null;
+  async function ensureProgressFresh() {
+    if (_freshInFlight) return _freshInFlight;
+    _freshInFlight = (async () => {
+      try {
+        await Promise.race([
+          Promise.allSettled([ensureFresh2(), ensureFresh()]),
+          new Promise((r) => setTimeout(r, 5e3))
+        ]);
+      } catch (e) {
+      }
+    })();
+    try {
+      await _freshInFlight;
+    } finally {
+      _freshInFlight = null;
+    }
+  }
+  function confirmDialog(message, confirmLabel) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement("div");
+      overlay.className = "qari-dialog-overlay";
+      overlay.innerHTML = '<div class="qari-dialog" role="alertdialog" aria-modal="true"><p class="qari-dialog-msg"></p><div class="qari-dialog-actions"><button type="button" class="btn ghost qari-dialog-cancel">\u0625\u0644\u063A\u0627\u0621</button><button type="button" class="btn danger qari-dialog-ok"></button></div></div>';
+      overlay.querySelector(".qari-dialog-msg").textContent = message;
+      const ok = overlay.querySelector(".qari-dialog-ok");
+      ok.textContent = confirmLabel || "\u062A\u0623\u0643\u064A\u062F";
+      const done = (v) => {
+        overlay.remove();
+        document.removeEventListener("keydown", onKey);
+        resolve(v);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") done(false);
+      };
+      overlay.querySelector(".qari-dialog-cancel").addEventListener("click", () => done(false));
+      ok.addEventListener("click", () => done(true));
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) done(false);
+      });
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(overlay);
+      ok.focus();
+    });
+  }
+  function downscaleCover(file, cb) {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 600 / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        cb(c.toDataURL("image/jpeg", 0.85));
+      } catch (e) {
+        URL.revokeObjectURL(url);
+        cb(null);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      cb(null);
+    };
+    img.src = url;
+  }
+  function openCoverDialog(pb, onSaved) {
+    if (!isAdmin()) {
+      toast2("\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u063A\u0644\u0627\u0641 \u0645\u062A\u0627\u062D \u0644\u0644\u0623\u062F\u0645\u0646 \u0628\u0633");
+      return;
+    }
+    const overlay = document.createElement("div");
+    overlay.className = "qari-dialog-overlay";
+    overlay.innerHTML = '<div class="qari-dialog qari-cover-dialog" role="dialog" aria-modal="true"><h3 class="qari-dialog-title">\u062A\u063A\u064A\u064A\u0631 \u063A\u0644\u0627\u0641 \xAB<span class="qari-cover-title"></span>\xBB</h3><img class="qari-cover-preview" alt="\u0645\u0639\u0627\u064A\u0646\u0629 \u0627\u0644\u063A\u0644\u0627\u0641"><label class="qari-cover-label">\u0627\u0631\u0641\u0639 \u0635\u0648\u0631\u0629 \u063A\u0644\u0627\u0641<input type="file" accept="image/*" class="qari-cover-file"></label><label class="qari-cover-label">\u0623\u0648 \u0631\u0627\u0628\u0637 \u0635\u0648\u0631\u0629<input type="url" class="qari-cover-url" placeholder="https://\u2026" dir="ltr"></label><p class="qari-cover-status" role="status"></p><div class="qari-dialog-actions"><button type="button" class="btn ghost qari-cover-cancel">\u0625\u0644\u063A\u0627\u0621</button><button type="button" class="btn qari-cover-save">\u062D\u0641\u0638 \u0627\u0644\u063A\u0644\u0627\u0641</button></div></div>';
+    overlay.querySelector(".qari-cover-title").textContent = pb.title || "";
+    const preview2 = overlay.querySelector(".qari-cover-preview");
+    const fileInput = overlay.querySelector(".qari-cover-file");
+    const urlInput = overlay.querySelector(".qari-cover-url");
+    const status4 = overlay.querySelector(".qari-cover-status");
+    const saveBtn = overlay.querySelector(".qari-cover-save");
+    let pickedDataUrl = "";
+    if (pb.cover) preview2.src = pb.cover;
+    else preview2.style.display = "none";
+    const close = () => overlay.remove();
+    overlay.querySelector(".qari-cover-cancel").addEventListener("click", close);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) close();
+    });
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      status4.textContent = "\u0628\u064A\u062C\u0647\u0651\u0632 \u0627\u0644\u0635\u0648\u0631\u0629\u2026";
+      downscaleCover(file, (dataUrl) => {
+        if (!dataUrl) {
+          status4.textContent = "\u0645\u0639\u0631\u0641\u0646\u0627\u0634 \u0646\u0642\u0631\u0627 \u0627\u0644\u0635\u0648\u0631\u0629 \u062F\u064A\u060C \u062C\u0631\u0651\u0628 \u0635\u0648\u0631\u0629 \u062A\u0627\u0646\u064A\u0629.";
+          return;
+        }
+        pickedDataUrl = dataUrl;
+        urlInput.value = "";
+        preview2.src = dataUrl;
+        preview2.style.display = "";
+        status4.textContent = "\u062F\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u2014 \u0627\u0636\u063A\u0637 \u062D\u0641\u0638 \u0627\u0644\u063A\u0644\u0627\u0641 \u0644\u0644\u062A\u0623\u0643\u064A\u062F.";
+      });
+    });
+    urlInput.addEventListener("input", () => {
+      const u = urlInput.value.trim();
+      if (u) {
+        pickedDataUrl = "";
+        fileInput.value = "";
+        preview2.src = u;
+        preview2.style.display = "";
+      }
+    });
+    saveBtn.addEventListener("click", async () => {
+      if (!isAdmin()) {
+        status4.textContent = "\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u063A\u0644\u0627\u0641 \u0645\u062A\u0627\u062D \u0644\u0644\u0623\u062F\u0645\u0646 \u0628\u0633.";
+        return;
+      }
+      const url = urlInput.value.trim();
+      if (!pickedDataUrl && !url) {
+        status4.textContent = "\u0627\u062E\u062A\u0627\u0631 \u0635\u0648\u0631\u0629 \u0623\u0648 \u062D\u0637 \u0631\u0627\u0628\u0637 \u0627\u0644\u0623\u0648\u0644.";
+        return;
+      }
+      if (url && !url.startsWith("https://") && !url.startsWith("http://")) {
+        status4.textContent = "\u0627\u0644\u0631\u0627\u0628\u0637 \u0644\u0627\u0632\u0645 \u064A\u0628\u062F\u0623 \u0628\u0640 https://";
+        return;
+      }
+      saveBtn.disabled = true;
+      status4.textContent = "\u0628\u064A\u062D\u0641\u0638 \u0627\u0644\u063A\u0644\u0627\u0641\u2026";
+      try {
+        const cover = pickedDataUrl ? await uploadPublicCover(pb.id, pickedDataUrl) : url;
+        await updatePublicBookCover(pb.id, cover);
+        pb.cover = cover;
+        close();
+        toast2("\u0627\u062A\u063A\u064A\u0651\u0631 \u0627\u0644\u063A\u0644\u0627\u0641 \u2713");
+        if (onSaved) onSaved();
+      } catch (err) {
+        saveBtn.disabled = false;
+        status4.textContent = "\u0645\u0639\u0631\u0641\u0646\u0627\u0634 \u0646\u062D\u0641\u0638 \u0627\u0644\u063A\u0644\u0627\u0641: " + (err && err.message || err);
+        toast2("\u0645\u0639\u0631\u0641\u0646\u0627\u0634 \u0646\u062D\u0641\u0638 \u0627\u0644\u063A\u0644\u0627\u0641");
+      }
+    });
+    document.body.appendChild(overlay);
   }
 
   // src/account.js
@@ -27510,7 +27864,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.4";
+  var APP_VERSION = "1.6.7";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -27550,6 +27904,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     });
   }
   async function startReadingBook(book) {
+    await ensureProgressFresh();
+    const _freshBook = getState().books.find((b2) => b2.id === book.id);
+    if (_freshBook) book = _freshBook;
+    applyReadingProgressToBook(book);
     if (book.fileKey && book.format !== "web") {
       const blob = await getFile(book.fileKey).catch(() => null);
       if (blob) return openReader(book);
@@ -27571,6 +27929,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     if (b) openReader(b);
   }
   async function readPublicBookDirect(pb) {
+    await ensureProgressFresh();
     if (!pb) return;
     const saved = findBookByPublicId(pb.id);
     if (saved) {
@@ -27842,12 +28201,17 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       location.hash = "#/book/" + b.id;
     };
     if (onDelete) {
-      el.querySelector(".del-btn").onclick = (ev) => {
+      el.querySelector(".del-btn").addEventListener("pointerdown", (ev) => ev.stopPropagation());
+      el.querySelector(".del-btn").onclick = async (ev) => {
         ev.stopPropagation();
-        if (confirm(tr('\u062A\u062D\u0630\u0641 "', 'Remove "') + b.title + tr('" \u0645\u0646 \u0645\u0643\u062A\u0628\u062A\u0643\u061F (\u0627\u0644\u062A\u0642\u064A\u064A\u0645 \u0648\u0627\u0644\u062A\u0639\u0644\u064A\u0642\u0627\u062A \u0648\u0627\u0644\u0647\u0627\u064A\u0644\u0627\u064A\u062A\u0633 \u0628\u062A\u0648\u0639\u0647 \u0643\u0645\u0627\u0646)', '" from your library? Its rating, comments and highlights go too.'))) {
-          removeBook(b.id);
-          toast(tr("\u2713 \u0627\u062A\u062D\u0630\u0641", "\u2713 Removed"));
-          onDelete();
+        if (await confirmDialog(tr('\u062A\u062D\u0630\u0641 "', 'Remove "') + b.title + tr('" \u0645\u0646 \u0645\u0643\u062A\u0628\u062A\u0643\u061F (\u0627\u0644\u062A\u0642\u064A\u064A\u0645 \u0648\u0627\u0644\u062A\u0639\u0644\u064A\u0642\u0627\u062A \u0648\u0627\u0644\u0647\u0627\u064A\u0644\u0627\u064A\u062A\u0633 \u0628\u062A\u0648\u0639\u0647 \u0643\u0645\u0627\u0646)', '" from your library? Its rating, comments and highlights go too.'), "\u062D\u0630\u0641")) {
+          try {
+            removeBook(b.id);
+            toast(tr("\u2713 \u0627\u062A\u062D\u0630\u0641", "\u2713 Removed"));
+            onDelete();
+          } catch (e) {
+            toast("\u0645\u0639\u0631\u0641\u0646\u0627\u0634 \u0646\u062D\u0630\u0641 \u0627\u0644\u0643\u062A\u0627\u0628");
+          }
         }
       };
     }
@@ -27858,7 +28222,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     el.className = "book-card";
     el.innerHTML = `
     <div class="cover">${coverHTML(pb)}</div>
-    ${isAdmin() ? `<button class="pub-del-btn" title="${esc(t("removeFromPublic"))}">\u{1F5D1}\uFE0F</button>` : ""}
+    ${isAdmin() ? `<button type="button" class="pub-cover-btn" title="\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u063A\u0644\u0627\u0641" aria-label="\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u063A\u0644\u0627\u0641">\u{1F5BC}\uFE0F</button><button type="button" class="pub-del-btn" aria-label="\u062D\u0630\u0641" title="${esc(t("removeFromPublic"))}">\u{1F5D1}\uFE0F</button>` : ""}
     <div class="book-meta">
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
@@ -27866,9 +28230,19 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       <button class="read-link pub-read-btn">\u{1F4D6} ${t("readDirect")}</button>
     </div>`;
     const delBtn = el.querySelector(".pub-del-btn");
+    const coverBtn = el.querySelector(".pub-cover-btn");
+    if (coverBtn) {
+      coverBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+      coverBtn.onclick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openCoverDialog(pb, () => render());
+      };
+    }
+    if (delBtn) delBtn.addEventListener("pointerdown", (ev) => ev.stopPropagation());
     if (delBtn) delBtn.onclick = async (ev) => {
       ev.stopPropagation();
-      if (!confirm(t("confirmDeletePublic"))) return;
+      if (!await confirmDialog(t("confirmDeletePublic"), "\u062D\u0630\u0641")) return;
       delBtn.disabled = true;
       try {
         await deletePublicBook(pb.id);
@@ -28392,7 +28766,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     $9("#pane-online", m).classList.toggle("hidden", origin !== "online");
     pendingPublish = null;
   }
-  function downscaleCover(file) {
+  function downscaleCover2(file) {
     return new Promise((res, rej) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
@@ -28626,7 +29000,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       e.target.value = "";
       if (!f || !pendingPublish) return;
       try {
-        pendingPublish.cover = await downscaleCover(f);
+        pendingPublish.cover = await downscaleCover2(f);
         paintCoverPreview();
       } catch {
         toast("\u26A0 " + t("coverUrlInvalid"), 3500);

@@ -212,6 +212,8 @@ export async function deletePublicBook(id) {
 }
 
 /* ---------- save to my library (copy, don't reference) ---------- */
+export async function updatePublicBookCover(id, coverValue) { let found = false; requireToken(); await writeCatalog(doc => { const b = doc.books.find(x => x.id === id); if (b) { found = true; b.cover = coverValue; } return doc; }); if (!found) throw new Error('book not found in catalog'); return true; }
+export async function uploadPublicCover(id, dataUrl) { const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(dataUrl || ''); if (!m) throw new Error('invalid cover image'); const ext = m[1] === 'jpeg' ? 'jpg' : m[1]; const path = 'covers/' + String(id).replace(/[^a-zA-Z0-9_-]/g, '-') + '-' + Date.now() + '.' + ext; const token = requireToken(); await ghPut(path, { message: 'cover: ' + id, content: m[2], branch: BRANCH }, token); return RAW + '/' + path; }
 export function findSavedBook(input) {
   const st = store.getState();
   if (input.public_book_id) {
