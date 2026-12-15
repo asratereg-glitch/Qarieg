@@ -376,11 +376,11 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 .del-btn::after{content:"";position:absolute;inset:-10px -6px}
 /* In-app confirm / cover dialogs. */
 .qari-dialog-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem}
-.qari-dialog{background:var(--surface,#fff);color:var(--text,#111);border-radius:1rem;padding:1.25rem;max-width:26rem;width:100%;box-shadow:0 1rem 3rem rgba(0,0,0,.35)}
+.qari-dialog{background:var(--surface,#fff);color:var(--text,#111);border-radius:1rem;padding:1.25rem;max-width:26rem;width:100%;max-height:92vh;overflow:auto;box-shadow:0 1rem 3rem rgba(0,0,0,.35)}
 .qari-dialog-title{margin:0 0 .75rem;font-size:1.05rem}
 .qari-dialog-msg{margin:0 0 1rem;line-height:1.6}
 .qari-dialog-actions{display:flex;gap:.6rem;justify-content:flex-end;margin-top:1rem}
-.qari-cover-preview{display:block;width:9rem;aspect-ratio:2/3;object-fit:cover;border-radius:.6rem;margin:0 auto .9rem;background:var(--surface2,#eee)}
+.qari-cover-preview{display:block;width:6.5rem;aspect-ratio:2/3;object-fit:cover;border-radius:.6rem;margin:0 auto .9rem;background:var(--surface2,#eee)}
 .qari-cover-label{display:block;margin:.6rem 0;font-size:.9rem}
 .qari-cover-label input{display:block;width:100%;margin-top:.35rem}
 .qari-cover-status{min-height:1.4em;margin:.5rem 0 0;font-size:.9rem}

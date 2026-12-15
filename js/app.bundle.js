@@ -27864,7 +27864,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.7";
+  var APP_VERSION = "1.6.8";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
