@@ -27558,13 +27558,13 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const url = URL.createObjectURL(file);
     img.onload = () => {
       try {
-        const scale = Math.min(1, 600 / Math.max(img.width, img.height));
+        const scale = Math.min(1, 400 / Math.max(img.width, img.height));
         const c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(img.width * scale));
         c.height = Math.max(1, Math.round(img.height * scale));
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        cb(c.toDataURL("image/jpeg", 0.85));
+        cb(c.toDataURL("image/jpeg", 0.72));
       } catch (e) {
         URL.revokeObjectURL(url);
         cb(null);
@@ -27868,7 +27868,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.9";
+  var APP_VERSION = "1.6.10";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28775,14 +28775,14 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
-        const scale = Math.min(1, 600 / Math.max(img.width, img.height));
+        const scale = Math.min(1, 400 / Math.max(img.width, img.height));
         const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
         const cv = document.createElement("canvas");
         cv.width = w;
         cv.height = h;
         cv.getContext("2d").drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        res(cv.toDataURL("image/jpeg", 0.85));
+        res(cv.toDataURL("image/jpeg", 0.72));
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);

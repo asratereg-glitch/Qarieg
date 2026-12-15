@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.9';
+export const APP_VERSION = '1.6.10';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -714,19 +714,19 @@ function hideCoverStep() {
   $('#pane-online', m).classList.toggle('hidden', origin !== 'online');
   pendingPublish = null;
 }
-/* Downscale an uploaded cover image to max 600px on the long side (keeps
+/* Downscale an uploaded cover image to max 400px on the long side (keeps
    public-books.json small); returns a JPEG data URL. */
 function downscaleCover(file) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 600 / Math.max(img.width, img.height));
+      const scale = Math.min(1, 400 / Math.max(img.width, img.height));
       const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
       cv.getContext('2d').drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
-      res(cv.toDataURL('image/jpeg', 0.85));
+      res(cv.toDataURL('image/jpeg', 0.72));
     };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
     img.src = url;
