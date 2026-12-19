@@ -385,3 +385,4 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 .qari-cover-label input{display:block;width:100%;margin-top:.35rem}
 .qari-cover-status{min-height:1.4em;margin:.5rem 0 0;font-size:.9rem}
 
+.prog-row{display:flex;align-items:center;gap:.45rem;margin-top:.45rem}.prog-row .prog-track{flex:1;margin-top:0}.prog-pct{font-size:.78rem;font-weight:700;color:var(--good);min-width:2.2em;text-align:center}

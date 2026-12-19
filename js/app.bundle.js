@@ -603,6 +603,8 @@
       tabOnline: "\u0628\u062D\u062B \u0623\u0648\u0646\u0644\u0627\u064A\u0646",
       dropHint: "\u0627\u062E\u062A\u0627\u0631 \u0645\u0644\u0641 EPUB \u0623\u0648 PDF \u0623\u0648 TXT",
       localNote: "\u0627\u0644\u0643\u062A\u0627\u0628 \u0647\u064A\u062A\u0646\u0634\u0631 \u0641\u064A \u0627\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0639\u0644\u0649 \u062C\u064A\u062A \u0647\u0627\u0628\u060C \u0648\u0643\u0644 \u0627\u0644\u064A\u0648\u0632\u0631\u0632 \u0647\u064A\u0634\u0648\u0641\u0648\u0647. \u0646\u0633\u062E\u0629 \u0647\u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643 \u0627\u0644\u062E\u0627\u0635\u0629 \u0643\u0645\u0627\u0646.",
+      download: "\u062A\u062D\u0645\u064A\u0644",
+      download: "Download",
       addToMyLibrary: "\u0623\u0636\u0641 \u0625\u0644\u0649 \u0645\u0643\u062A\u0628\u062A\u064A",
       inMyLibrary: "\u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643 \u2713",
       readDirect: "\u0627\u0642\u0631\u0623 \u0645\u0628\u0627\u0634\u0631\u0629",
@@ -26208,8 +26210,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
         ${meta3.wantToRead || meta3.alreadyRead || meta3.currentlyReading ? `<div class="bp-community">\u{1F516} ${nf(meta3.wantToRead)} ${tr("\u0639\u0627\u064A\u0632\u064A\u0646 \u064A\u0642\u0631\u0648\u0647", "want to read")} \xB7 \u{1F4D6} ${nf(meta3.currentlyReading)} ${tr("\u0628\u064A\u0642\u0631\u0648\u0647", "reading")} \xB7 \u2705 ${nf(meta3.alreadyRead)} ${tr("\u0642\u0631\u0648\u0647", "have read")}</div>` : ""}
         <div class="bp-actions">
           ${lib ? `<button id="readBtn" class="btn btn-primary">\u25B6 ${t("startReading")}</button><button id="attachBtn" class="btn" title="${tr("\u0627\u062E\u062A\u0627\u0631 \u0645\u0644\u0641 \u0627\u0644\u0643\u062A\u0627\u0628 \u0645\u0646 \u062C\u0647\u0627\u0632\u0643", "Choose the book file from your device")}">\u{1F4CE} ${lib.fileKey ? tr("\u063A\u064A\u0651\u0631 \u0627\u0644\u0645\u0644\u0641", "Change file") : tr("\u0627\u0631\u0628\u0637 \u0645\u0644\u0641 \u0627\u0644\u0643\u062A\u0627\u0628", "Link book file")}</button>` : ""}
-          ${pub ? `<button id="readDirectBtn" class="btn btn-primary">\u{1F4D6} ${t("readDirect")}</button>` : ""}
-          ${!lib ? `<button id="addLibBtn" class="btn btn-primary">\uFF0B ${t(pub ? "addToMyLibrary" : "addToLibrary")}</button>` : ""}
+          ${pub && lib ? `<button id="readDirectBtn" class="btn btn-primary">\u{1F4D6} ${t("readDirect")}</button>` : ""}
+          ${!lib ? `<button id="addLibBtn" class="btn btn-primary">\uFF0B ${t(pub ? "download" : "addToLibrary")}</button>` : ""}
           <button id="favBtn" class="btn ${lib && lib.favorite ? "btn-fav on" : "btn-fav"}">${lib && lib.favorite ? "\u2764" : "\u{1F90D}"} ${tr("\u0627\u0644\u0645\u0641\u0636\u0644\u0629", "Favorite")}</button>
           <button id="listsBtn" class="btn">\u{1F4CB} ${tr("\u0627\u0644\u0642\u0648\u0627\u0626\u0645", "Lists")}${myLists.length ? ` (${myLists.length})` : ""}</button>
           ${lib ? `<select id="shelfSel" title="${tr("\u0627\u0644\u0631\u0641", "Shelf")}">${shelfOpts.map(([v, l]) => `<option value="${esc(v)}" ${lib.shelf === v || (lib.customShelves || []).includes(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}
@@ -27868,7 +27870,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.10";
+  var APP_VERSION = "1.6.11";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28194,8 +28196,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     <div class="book-meta">
       <div class="book-title">${esc(b.title)}</div>
       <div class="book-author">${authorHTML(b.author)}</div>
-      <div class="prog-track"><div class="prog-fill" style="width:${Math.round(b.progress || 0)}%"></div></div>
-      <button class="read-link" title="${tr("\u0627\u0642\u0631\u0627 \u0627\u0644\u0622\u0646", "Read now")}">\u{1F4D6} ${tr("\u0627\u0642\u0631\u0627", "Read")}</button>
+      <div class="prog-row"><div class="prog-track"><div class="prog-fill" style="width:${Math.round(b.progress || 0)}%"></div></div><span class="prog-pct">${Math.round(b.progress || 0)}%</span></div>
+      <button class="read-link" title="${tr("\u0627\u0642\u0631\u0627 \u0627\u0644\u0622\u0646", "Read now")}">\u{1F4D6} ${t("readDirect")}</button>
     </div>`;
     el.querySelector(".read-link").onclick = (ev) => {
       ev.stopPropagation();
@@ -28230,8 +28232,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     <div class="book-meta">
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
-      <button class="read-link pub-save-btn">${savedId ? "\u2713 " + t("inMyLibrary") : "\uFF0B " + t("addToMyLibrary")}</button>
-      <button class="read-link pub-read-btn">\u{1F4D6} ${t("readDirect")}</button>
+      <button class="read-link pub-save-btn">${savedId ? "\u2713 " + t("inMyLibrary") : "\uFF0B " + t("download")}</button>
     </div>`;
     const delBtn = el.querySelector(".pub-del-btn");
     const coverBtn = el.querySelector(".pub-cover-btn");
@@ -28262,11 +28263,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       if (!requireLogin()) return;
       saveToMyLibrary(pb);
       ev.currentTarget.textContent = "\u2713 " + t("inMyLibrary");
+      ev.currentTarget.disabled = true;
       toast(t("added"));
-    };
-    el.querySelector(".pub-read-btn").onclick = (ev) => {
-      ev.stopPropagation();
-      readPublicBookDirect(pb);
     };
     el.onclick = () => {
       location.hash = "#/pub/" + pb.id;
@@ -28988,7 +28986,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
           if (desc) {
             runPendingLoginAction(desc);
             if (desc.kind === "save-book") route();
-          }
+            else location.hash = "#/shelves";
+          } else location.hash = "#/shelves";
         } catch (e) {
           if (el) el.textContent = "\u26A0 " + (e.message || e);
         }
@@ -29064,6 +29063,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     $9("#onlineQuery").addEventListener("keydown", (e) => {
       if (e.key === "Enter") runOnlineSearch();
     });
+    if (isLoggedIn() && (!location.hash || location.hash === "#" || location.hash === "#/")) history.replaceState(null, "", "#/shelves");
     route();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       const hadSW = !!navigator.serviceWorker.controller;

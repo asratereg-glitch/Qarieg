@@ -107,8 +107,8 @@ function draw(view, lib, meta, tok, loading = false, pub = null) {
         ${meta.wantToRead || meta.alreadyRead || meta.currentlyReading ? `<div class="bp-community">🔖 ${nf(meta.wantToRead)} ${tr('عايزين يقروه', 'want to read')} · 📖 ${nf(meta.currentlyReading)} ${tr('بيقروه', 'reading')} · ✅ ${nf(meta.alreadyRead)} ${tr('قروه', 'have read')}</div>` : ''}
         <div class="bp-actions">
           ${lib ? `<button id="readBtn" class="btn btn-primary">▶ ${t('startReading')}</button><button id="attachBtn" class="btn" title="${tr('اختار ملف الكتاب من جهازك', 'Choose the book file from your device')}">📎 ${lib.fileKey ? tr('غيّر الملف', 'Change file') : tr('اربط ملف الكتاب', 'Link book file')}</button>` : ''}
-          ${pub ? `<button id="readDirectBtn" class="btn btn-primary">📖 ${t('readDirect')}</button>` : ''}
-          ${!lib ? `<button id="addLibBtn" class="btn btn-primary">＋ ${t(pub ? 'addToMyLibrary' : 'addToLibrary')}</button>` : ''}
+          ${pub && lib ? `<button id="readDirectBtn" class="btn btn-primary">📖 ${t('readDirect')}</button>` : ''}
+          ${!lib ? `<button id="addLibBtn" class="btn btn-primary">＋ ${t(pub ? 'download' : 'addToLibrary')}</button>` : ''}
           <button id="favBtn" class="btn ${lib && lib.favorite ? 'btn-fav on' : 'btn-fav'}">${lib && lib.favorite ? '❤' : '🤍'} ${tr('المفضلة', 'Favorite')}</button>
           <button id="listsBtn" class="btn">📋 ${tr('القوائم', 'Lists')}${myLists.length ? ` (${myLists.length})` : ''}</button>
           ${lib ? `<select id="shelfSel" title="${tr('الرف', 'Shelf')}">${shelfOpts.map(([v, l]) => `<option value="${esc(v)}" ${lib.shelf === v || (lib.customShelves || []).includes(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}

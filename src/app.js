@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.10';
+export const APP_VERSION = '1.6.11';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -310,8 +310,8 @@ function bookCard(b, onDelete = null) {
     <div class="book-meta">
       <div class="book-title">${esc(b.title)}</div>
       <div class="book-author">${authorHTML(b.author)}</div>
-      <div class="prog-track"><div class="prog-fill" style="width:${Math.round(b.progress || 0)}%"></div></div>
-      <button class="read-link" title="${tr('اقرا الآن', 'Read now')}">📖 ${tr('اقرا', 'Read')}</button>
+      <div class="prog-row"><div class="prog-track"><div class="prog-fill" style="width:${Math.round(b.progress || 0)}%"></div></div><span class="prog-pct">${Math.round(b.progress || 0)}%</span></div>
+      <button class="read-link" title="${tr('اقرا الآن', 'Read now')}">📖 ${t('readDirect')}</button>
     </div>`;
   el.querySelector('.read-link').onclick = ev => { ev.stopPropagation(); startReadingBook(b); };
   el.onclick = () => { location.hash = '#/book/' + b.id; };
@@ -338,8 +338,7 @@ function pubCard(pb, savedId) {
     <div class="book-meta">
       <div class="book-title">${esc(pb.title)}</div>
       <div class="book-author">${authorHTML(pb.author)}</div>
-      <button class="read-link pub-save-btn">${savedId ? '✓ ' + t('inMyLibrary') : '＋ ' + t('addToMyLibrary')}</button>
-      <button class="read-link pub-read-btn">📖 ${t('readDirect')}</button>
+      <button class="read-link pub-save-btn">${savedId ? '✓ ' + t('inMyLibrary') : '＋ ' + t('download')}</button>
     </div>`;
   const delBtn = el.querySelector('.pub-del-btn');
     const coverBtn = el.querySelector('.pub-cover-btn');
@@ -362,10 +361,9 @@ function pubCard(pb, savedId) {
     ev.stopPropagation();
     if (!requireLogin()) return;
     pub.saveToMyLibrary(pb);
-    ev.currentTarget.textContent = '✓ ' + t('inMyLibrary');
+    ev.currentTarget.textContent = '✓ ' + t('inMyLibrary'); ev.currentTarget.disabled=true;
     toast(t('added'));
   };
-  el.querySelector('.pub-read-btn').onclick = ev => { ev.stopPropagation(); readPublicBookDirect(pb); };
   el.onclick = () => { location.hash = '#/pub/' + pb.id; };
   return el;
 }
@@ -855,7 +853,7 @@ async function boot() {
         const desc = pendingLoginDesc; pendingLoginDesc = null;
         try { sessionStorage.removeItem(PENDING_LOGIN_KEY); } catch {}
         closeLoginModal();
-        if (desc) { runPendingLoginAction(desc); if (desc.kind === 'save-book') route(); }
+        if (desc) { runPendingLoginAction(desc); if (desc.kind === 'save-book') route(); else location.hash = '#/shelves'; } else location.hash = '#/shelves';
       } catch (e) { if (el) el.textContent = '⚠ ' + (e.message || e); }
       btn.disabled = false;
     };
@@ -898,6 +896,7 @@ async function boot() {
   $('#dropzone').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
   $('#onlineSearchBtn').onclick = runOnlineSearch;
   $('#onlineQuery').addEventListener('keydown', e => { if (e.key === 'Enter') runOnlineSearch(); });
+  if (auth.isLoggedIn() && (!location.hash || location.hash === '#' || location.hash === '#/')) history.replaceState(null, '', '#/shelves');
   route();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadSW = !!navigator.serviceWorker.controller;

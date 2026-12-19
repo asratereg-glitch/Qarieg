@@ -8,7 +8,7 @@ const STR = {
     login:'تسجيل دخول', signup:'حساب جديد', email:'الإيميل', password:'الباسورد', displayName:'الاسم الظاهر', logout:'تسجيل الخروج',
     addBook:'أضف كتاب', tabFile:'من جهازك', tabOnline:'بحث أونلاين',
     dropHint:'اختار ملف EPUB أو PDF أو TXT', localNote:'الكتاب هيتنشر في المكتبة العامة على جيت هاب، وكل اليوزرز هيشوفوه. نسخة هتتحفظ في مكتبتك الخاصة كمان.',
-    addToMyLibrary:'أضف إلى مكتبتي', inMyLibrary:'في مكتبتك ✓', readDirect:'اقرأ مباشرة', saveFirstToHighlight:'احفظ الكتاب في مكتبتك الأول عشان تحفظ الهايلايت والملاحظات', categories:'التصنيفات', allCategories:'الكل', addCategory:'تصنيف جديد', categoryNamePh:'اسم التصنيف…',
+    download: 'تحميل', download: 'Download', addToMyLibrary:'أضف إلى مكتبتي', inMyLibrary:'في مكتبتك ✓', readDirect:'اقرأ مباشرة', saveFirstToHighlight:'احفظ الكتاب في مكتبتك الأول عشان تحفظ الهايلايت والملاحظات', categories:'التصنيفات', allCategories:'الكل', addCategory:'تصنيف جديد', categoryNamePh:'اسم التصنيف…',
     publishToPublic:'انشر في المكتبة العامة', published:'اتنشر ✓', publishNeedsSync:'عشان تنشر لازم توصل مزامنة GitHub من الإعدادات أولًا.', fileTooBig:'الملف أكبر من 40MB', publishConflict:'تعارض أثناء النشر، جرّب تاني',
     coverStep:'غلاف الكتاب', changeCover:'غيّر الغلاف', coverUrlBtn:'رابط صورة', removeCover:'إزالة الغلاف', coverUrlPh:'الصق رابط صورة الغلاف…', coverUrlInvalid:'الرابط مش صحيح، لازم يبدأ بـ https://', coverHint:'ده الغلاف اللي هيظهر في المكتبة العامة. لو مفيش غلاف، الكتاب هيظهر بغلاف افتراضي.', back:'رجوع',
     loginRequired:'سجّل الدخول الأول عشان تضيف لمكتبتك',
