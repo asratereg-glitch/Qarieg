@@ -240,7 +240,7 @@ async function downloadPublicFile(book) {
    per-user and sync via the existing user_data sync. The file is downloaded
    into IndexedDB (on save, or lazily on first read); pass fileBlob to skip
    the download when the blob is already on this device (admin publish flow). */
-export function saveToMyLibrary(input, fileBlob) {
+export function saveToMyLibrary(input, fileBlob) { input = {...input, public_file_path: input.public_file_path || input.file_path || '', public_book_id: input.public_book_id || (input.file_path ? input.id : '')};
   const found = findSavedBook(input);
   if (found) return found;
   const catName = input.categoryName || getCachedCategoryName(input.category_id);
@@ -256,4 +256,12 @@ export function saveToMyLibrary(input, fileBlob) {
   if (fileBlob) db.putFile(fileKey, fileBlob).catch(() => {});
   else if (input.public_file_path) downloadPublicFile(b);
   return b;
+}
+export async function ensurePublicFile(book) {
+  if (book.public_file_path) return book;
+  const books = (await getCatalog(true)).books;
+  const m = books.find((x) => x.id === book.public_book_id || x.title === book.title);
+  if (!m || !m.file_path) throw new Error('public file not found');
+  const updated = store.updateBook(book.id, { public_book_id: m.id, public_file_path: m.file_path, fileKey: book.fileKey || ('file-' + book.id) });
+  return updated || {...book, public_book_id: m.id, public_file_path: m.file_path, fileKey: book.fileKey || ('file-' + book.id)};
 }

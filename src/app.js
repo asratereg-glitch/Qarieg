@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.12';
+export const APP_VERSION = '1.6.13';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -66,7 +66,7 @@ export async function startReadingBook(book) {
     const blob = await db.getFile(book.fileKey).catch(() => null);
     if (blob) return openReader(book);
   }
-  if (book.source === 'public' && book.public_file_path) {
+  try { book = await pub.ensurePublicFile(book); } catch(e) { console.warn(e); } if (book.public_file_path) {
     try {
       const r = await fetch(pub.publicFileUrl(book.public_file_path), { cache: 'no-store' });
       if (!r.ok) throw new Error('download failed');

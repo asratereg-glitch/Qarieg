@@ -22761,6 +22761,7 @@ ${suffix}`;
     }
   }
   function saveToMyLibrary(input, fileBlob) {
+    input = { ...input, public_file_path: input.public_file_path || input.file_path || "", public_book_id: input.public_book_id || (input.file_path ? input.id : "") };
     const found = findSavedBook(input);
     if (found) return found;
     const catName = input.categoryName || getCachedCategoryName(input.category_id);
@@ -22785,6 +22786,14 @@ ${suffix}`;
     });
     else if (input.public_file_path) downloadPublicFile(b);
     return b;
+  }
+  async function ensurePublicFile(book) {
+    if (book.public_file_path) return book;
+    const books = (await getCatalog(true)).books;
+    const m = books.find((x) => x.id === book.public_book_id || x.title === book.title);
+    if (!m || !m.file_path) throw new Error("public file not found");
+    const updated = updateBook(book.id, { public_book_id: m.id, public_file_path: m.file_path, fileKey: book.fileKey || "file-" + book.id });
+    return updated || { ...book, public_book_id: m.id, public_file_path: m.file_path, fileKey: book.fileKey || "file-" + book.id };
   }
 
   // src/meta.js
@@ -28007,7 +28016,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.12";
+  var APP_VERSION = "1.6.13";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28055,7 +28064,12 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       const blob = await getFile(book.fileKey).catch(() => null);
       if (blob) return openReader(book);
     }
-    if (book.source === "public" && book.public_file_path) {
+    try {
+      book = await ensurePublicFile(book);
+    } catch (e) {
+      console.warn(e);
+    }
+    if (book.public_file_path) {
       try {
         const r = await fetch(publicFileUrl(book.public_file_path), { cache: "no-store" });
         if (!r.ok) throw new Error("download failed");
