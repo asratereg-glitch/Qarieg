@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>قارئ — Qari</title>
 <meta name="description" content="تطبيق ويب لقراءة الكتب: مكتبة، قارئ EPUB/PDF، أهداف، إحصائيات، وترشيحات.">
-<link rel="stylesheet" href="css/styles.css?v=1.6.11">
+<link rel="stylesheet" href="css/styles.css?v=1.6.12">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f4e5f">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -52,7 +52,7 @@
   <div id="readerBottom">
     <span id="readerProgressLabel"></span>
     <div id="readerProgressBar"><div id="readerProgressFill"></div><input type="range" id="pageSlider" min="0" max="1000" value="0" aria-label="page"></div>
-    <span id="sessionTimer" title="Session">0:00</span>
+    <span id="readerPct">0%</span><button id="readerPrevBtn" class="reader-nav-btn" aria-label="previous">&#8249;</button><button id="readerNextBtn" class="reader-nav-btn" aria-label="next">&#8250;</button><span id="sessionTimer" title="Session">0:00</span>
   </div>
   <div id="readerPanel" class="hidden"></div>
   <div id="selPop" class="hidden"></div>
@@ -127,6 +127,6 @@
 <script src="js/vendor/epub.min.js"></script>
 <script src="js/vendor/pdf.min.js"></script>
 <script>if(location.protocol==="file:"){document.write('<script src="js/vendor/pdf.worker.min.js"><\/script>');}</script>
-<script src="js/app.bundle.js?v=1.6.11"></script>
+<script src="js/app.bundle.js?v=1.6.12"></script>
 </body>
 </html>

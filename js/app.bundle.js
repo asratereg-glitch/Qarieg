@@ -604,7 +604,6 @@
       dropHint: "\u0627\u062E\u062A\u0627\u0631 \u0645\u0644\u0641 EPUB \u0623\u0648 PDF \u0623\u0648 TXT",
       localNote: "\u0627\u0644\u0643\u062A\u0627\u0628 \u0647\u064A\u062A\u0646\u0634\u0631 \u0641\u064A \u0627\u0644\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0639\u0644\u0649 \u062C\u064A\u062A \u0647\u0627\u0628\u060C \u0648\u0643\u0644 \u0627\u0644\u064A\u0648\u0632\u0631\u0632 \u0647\u064A\u0634\u0648\u0641\u0648\u0647. \u0646\u0633\u062E\u0629 \u0647\u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643 \u0627\u0644\u062E\u0627\u0635\u0629 \u0643\u0645\u0627\u0646.",
       download: "\u062A\u062D\u0645\u064A\u0644",
-      download: "Download",
       addToMyLibrary: "\u0623\u0636\u0641 \u0625\u0644\u0649 \u0645\u0643\u062A\u0628\u062A\u064A",
       inMyLibrary: "\u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643 \u2713",
       readDirect: "\u0627\u0642\u0631\u0623 \u0645\u0628\u0627\u0634\u0631\u0629",
@@ -803,6 +802,7 @@
       tabOnline: "Search online",
       dropHint: "Pick an EPUB, PDF or TXT file",
       localNote: "The book will be published to the public library on GitHub for all users to see. A copy will also be saved to your own library.",
+      download: "Download",
       addToMyLibrary: "Add to my library",
       inMyLibrary: "In your library \u2713",
       readDirect: "Read now",
@@ -25209,6 +25209,11 @@ ${suffix}`;
     const scale = Math.min(1.8, containerW / base.width);
     const vp = page.getViewport({ scale: Math.max(0.8, scale) });
     stage.innerHTML = "";
+    syncFlowClass();
+    if (isScrolled()) {
+      await renderPdfScroll(stage);
+      return;
+    }
     const canvas = document.createElement("canvas");
     canvas.className = "pdf-page";
     canvas.width = vp.width;
@@ -25237,11 +25242,125 @@ ${suffix}`;
     updateBook(book.id, { totalPages: chunks.length });
     renderTxtPage();
   }
+  function isScrolled() {
+    return getState().settings.flow === "scrolled";
+  }
+  function syncFlowClass() {
+    const o = document.getElementById("readerOverlay");
+    if (o) o.classList.toggle("flow-scrolled", isScrolled());
+  }
+  function renderTxtScroll(stage, s) {
+    const wrap = document.createElement("div");
+    wrap.className = "txt-scroll";
+    wrap.id = "txtScroll";
+    R.txtPages.forEach((txt, i) => {
+      const d = document.createElement("div");
+      d.className = "txt-page";
+      d.dataset.idx = i;
+      d.dir = R.book.dir || "auto";
+      d.style.setProperty("--rfs", s.fontSize + "px");
+      if (s.fontFamily && s.fontFamily !== "auto") d.style.fontFamily = fontStack(s.fontFamily);
+      d.style.setProperty("--rlh", s.lineHeight);
+      d.textContent = txt;
+      wrap.appendChild(d);
+    });
+    stage.appendChild(wrap);
+    const target = wrap.children[Math.min(R.txtIdx, R.txtPages.length - 1)];
+    requestAnimationFrame(() => {
+      if (target) wrap.scrollTop = target.offsetTop - wrap.offsetTop;
+    });
+    let tick = false;
+    wrap.addEventListener("scroll", () => {
+      if (tick) return;
+      tick = true;
+      requestAnimationFrame(() => {
+        tick = false;
+        const kids = [...wrap.children];
+        let idx = 0;
+        for (const k of kids) {
+          if (k.offsetTop - wrap.offsetTop <= wrap.scrollTop + 40) idx = +k.dataset.idx;
+        }
+        if (idx !== R.txtIdx) {
+          R.txtIdx = idx;
+          savePosition();
+          updateProgress();
+        }
+      });
+    }, { passive: true });
+    savePosition();
+    updateProgress();
+  }
+  async function renderPdfScroll(stage) {
+    const wrap = document.createElement("div");
+    wrap.className = "pdf-scroll";
+    stage.appendChild(wrap);
+    const slots = [];
+    for (let i = 1; i <= R.pdf.numPages; i++) {
+      const d = document.createElement("div");
+      d.className = "pdf-page-slot";
+      d.dataset.page = i;
+      d.textContent = String(i);
+      wrap.appendChild(d);
+      slots.push(d);
+    }
+    const renderSlot = async (d) => {
+      if (d.dataset.done) return;
+      d.dataset.done = "1";
+      const pg = await R.pdf.getPage(+d.dataset.page);
+      const vp = pg.getViewport({ scale: 1 });
+      const w = Math.min(stage.clientWidth - 24, 900);
+      const scale = w / vp.width * Math.min(devicePixelRatio || 1, 2);
+      const v = pg.getViewport({ scale });
+      const c = document.createElement("canvas");
+      c.width = v.width;
+      c.height = v.height;
+      c.style.width = w + "px";
+      c.style.height = w * vp.height / vp.width + "px";
+      d.textContent = "";
+      d.appendChild(c);
+      await pg.render({ canvasContext: c.getContext("2d"), viewport: v }).promise;
+    };
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => {
+        if (e.isIntersecting) renderSlot(e.target);
+      });
+    }, { root: wrap, rootMargin: "600px" });
+    slots.forEach((d) => io.observe(d));
+    R.pdfIO = io;
+    requestAnimationFrame(() => {
+      const t2 = slots[R.pdfPage - 1];
+      if (t2) wrap.scrollTop = t2.offsetTop - wrap.offsetTop;
+    });
+    let tick = false;
+    wrap.addEventListener("scroll", () => {
+      if (tick) return;
+      tick = true;
+      requestAnimationFrame(() => {
+        tick = false;
+        let pg = 1;
+        for (const d of slots) {
+          if (d.offsetTop - wrap.offsetTop <= wrap.scrollTop + 60) pg = +d.dataset.page;
+        }
+        if (pg !== R.pdfPage) {
+          R.pdfPage = pg;
+          savePosition();
+          updateProgress();
+        }
+      });
+    }, { passive: true });
+    savePosition();
+    updateProgress();
+  }
   function renderTxtPage() {
     const stage = $4("#readerStage");
     const s = getState().settings;
     const isAr = /[؀-ۿ]/.test(R.txtPages[R.txtIdx].slice(0, 200));
     stage.innerHTML = "";
+    syncFlowClass();
+    if (isScrolled()) {
+      renderTxtScroll(stage, s);
+      return;
+    }
     const div = document.createElement("div");
     div.className = "txt-page";
     div.dir = isAr ? "rtl" : "ltr";
@@ -25582,7 +25701,11 @@ ${suffix}`;
       if (e.key === "ArrowRight") document.documentElement.dir === "rtl" ? prev() : next();
       if (e.key === "Escape") closeReader();
     });
-    $4("#readerClose").onclick = closeReader;
+    $4("#readerClose").onclick = () => closeReader(true);
+    const pb = $4("#readerPrevBtn");
+    if (pb) pb.onclick = () => navPrev();
+    const nb = $4("#readerNextBtn");
+    if (nb) nb.onclick = () => navNext();
     $4("#ttsBtn").onclick = toggleTts;
     if (!$4("#moBtn")) {
       const actions = $4("#readerActions");
@@ -25705,11 +25828,13 @@ ${suffix}`;
     });
     panel.querySelectorAll("[data-flow]").forEach((b) => b.onclick = () => {
       upd({ flow: b.dataset.flow });
+      syncFlowClass();
       if (R && R.rendition) {
         const bk = R.book;
         closeReader(false);
         openReader(bk);
-      }
+      } else if (R && R.txtPages) renderTxtPage();
+      else if (R && R.pdf) renderPdfPage();
     });
     panel.querySelector("#rFs").oninput = (e) => {
       upd({ fontSize: +e.target.value });
@@ -25833,6 +25958,17 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     };
   }
   function closeReader(log = true) {
+    if (!R) {
+      const o = $4("#readerOverlay");
+      if (o) o.classList.add("hidden");
+      document.body.style.overflow = "";
+      if (location.hash.startsWith("#/read/")) location.hash = "#/shelves";
+      return;
+    }
+    try {
+      savePosition();
+    } catch (e) {
+    }
     if (!R) return;
     if (R.ttsActive) {
       R.ttsActive = false;
@@ -25869,6 +26005,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     $4("#readerStage").innerHTML = "";
     $4("#readerOverlay").classList.add("hidden");
     document.body.style.overflow = "";
+    if (log !== false && location.hash.startsWith("#/read/")) location.hash = "#/shelves";
   }
 
   // src/series.js
@@ -27870,7 +28007,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.11";
+  var APP_VERSION = "1.6.12";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");

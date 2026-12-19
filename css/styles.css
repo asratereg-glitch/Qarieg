@@ -386,3 +386,16 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 .qari-cover-status{min-height:1.4em;margin:.5rem 0 0;font-size:.9rem}
 
 .prog-row{display:flex;align-items:center;gap:.45rem;margin-top:.45rem}.prog-row .prog-track{flex:1;margin-top:0}.prog-pct{font-size:.78rem;font-weight:700;color:var(--good);min-width:2.2em;text-align:center}
+
+/* v1.6.12 reader reliability */
+#readerOverlay.chrome-hidden #readerTop{opacity:1;pointer-events:auto;visibility:visible}
+#readerTop{position:relative;z-index:30}
+#readerClose{position:relative;z-index:31;min-width:44px;min-height:44px;font-size:1.2rem}
+.turn-zone{position:relative;z-index:20;flex:none;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;opacity:.95}
+#readerOverlay.lay-phone .turn-zone{width:52px;min-width:52px;font-size:2.2rem}
+#readerOverlay.flow-scrolled .turn-zone,#readerOverlay.flow-scrolled .reader-nav-btn{display:none}
+.reader-nav-btn{min-width:44px;min-height:44px;font-size:1.6rem;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px}
+#readerPct{font-weight:800;color:var(--good);min-width:3em;text-align:center}
+.txt-scroll,.pdf-scroll{height:100%;overflow-y:auto;padding:1rem;scroll-behavior:auto}
+.txt-scroll .txt-page{margin:0 auto 1.2rem}
+.pdf-scroll .pdf-page-slot{margin:0 auto 1rem;text-align:center}
