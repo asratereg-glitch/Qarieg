@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.13';
+export const APP_VERSION = '1.6.14';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -305,14 +305,18 @@ function bookCard(b, onDelete = null) {
   el.innerHTML = `
     <div class="cover">${coverHTML(b)}</div>
     ${b.favorite ? '<span class="fav-badge">❤</span>' : ''}
-    ${b.shelf !== 'want' ? `<span class="shelf-badge">${esc(shelfName(b.shelf))}</span>` : ''}
+    ${b.shelf !== 'want' ? `<span class="shelf-badge">${esc(shelfName(store.isArchivedFinished(b) ? 'finishedBefore26' : b.shelf))}</span>` : ''}
     ${onDelete ? `<button class="del-btn" title="${tr('حذف من المكتبة', 'Remove from library')}">🗑</button>` : ''}
     <div class="book-meta">
       <div class="book-title">${esc(b.title)}</div>
       <div class="book-author">${authorHTML(b.author)}</div>
       <div class="prog-row"><div class="prog-track"><div class="prog-fill" style="width:${Math.round(b.progress || 0)}%"></div></div><span class="prog-pct">${Math.round(b.progress || 0)}%</span></div>
       <button class="read-link" title="${tr('اقرا الآن', 'Read now')}">📖 ${t('readDirect')}</button>
-    </div>`;
+        <label class="status-row"><span>${tr('الحالة', 'Status')}</span><select class="status-sel" aria-label="${tr('تغيير الحالة', 'Change status')}">
+          ${store.isArchivedFinished(b) ? `<option value="finishedBefore26" selected>${esc(shelfName('finishedBefore26'))}</option>` : ''}
+          ${['finished', 'want', 'reading', 'translations'].map(v => `<option value="${v}"${!store.isArchivedFinished(b) && b.shelf === v ? ' selected' : ''}>${esc(shelfName(v))}</option>`).join('')}
+        </select></label>
+      </div>`;
   el.querySelector('.read-link').onclick = ev => { ev.stopPropagation(); startReadingBook(b); };
   el.onclick = () => { location.hash = '#/book/' + b.id; };
   if (onDelete) {
@@ -322,6 +326,16 @@ function bookCard(b, onDelete = null) {
       if (await confirmDialog(tr('تحذف "', 'Remove "') + b.title + tr('" من مكتبتك؟ (التقييم والتعليقات والهايلايتس بتوعه كمان)', '" from your library? Its rating, comments and highlights go too.'), 'حذف')) { try { store.removeBook(b.id); toast(tr('✓ اتحذف', '✓ Removed')); onDelete(); } catch (e) { toast('معرفناش نحذف الكتاب'); } }
     };
   }
+  const statusSel = el.querySelector('.status-sel');
+  statusSel.addEventListener('pointerdown', ev => ev.stopPropagation());
+  statusSel.addEventListener('click', ev => ev.stopPropagation());
+  statusSel.onchange = () => {
+    const v = statusSel.value;
+    if (v === 'finishedBefore26') return;
+    store.updateBook(b.id, { shelf: v });
+    toast(tr('✓ اتنقل لـ ', '✓ Moved to ') + shelfName(v));
+    if (onDelete) onDelete(); // re-render shelves: counts + grids
+  };
   return el;
 }
 
@@ -449,7 +463,7 @@ function renderShelves(view) {
   };
   const host = $('#shelfBlocks', view);
   let closed = []; try { closed = JSON.parse(localStorage.getItem('qari_shelves_closed') || '[]'); } catch {}
-  const renderBlock = (title, books, removable = null) => {
+  const renderBlock = (title, books, removable = null, tabs = null) => {
     const block = document.createElement('details'); block.className = 'shelf-block';
     const id = (removable ? 'c:' : 's:') + title;
     block.open = !closed.includes(id);
@@ -460,11 +474,42 @@ function renderShelves(view) {
     });
     if (removable) block.querySelector('button').onclick = (e) => { e.preventDefault(); e.stopPropagation(); store.removeCustomShelf(removable); renderShelves(view); };
     const grid = document.createElement('div'); grid.className = 'grid';
-    books.forEach(b => grid.appendChild(bookCard(b, () => renderShelves(view))));
+    const fillGrid = list => {
+      grid.innerHTML = '';
+      if (!list.length) grid.innerHTML = `<p class="muted">—</p>`;
+      list.forEach(b => grid.appendChild(bookCard(b, () => renderShelves(view))));
+    };
+    if (tabs) {
+      let active = 'finished';
+      try { active = localStorage.getItem('qari-finished-tab') || 'finished'; } catch {}
+      if (!tabs.some(tb => tb.id === active)) active = tabs[0].id;
+      const tabRow = document.createElement('div'); tabRow.className = 'finished-tabs'; tabRow.setAttribute('role', 'tablist');
+      for (const tb of tabs) {
+        const btn = document.createElement('button'); btn.type = 'button'; btn.setAttribute('role', 'tab');
+        btn.className = 'finished-tab' + (tb.id === active ? ' active' : '');
+        btn.textContent = `${tb.label} (${tb.books.length})`;
+        btn.onclick = () => {
+          try { localStorage.setItem('qari-finished-tab', tb.id); } catch {}
+          tabRow.querySelectorAll('.finished-tab').forEach(x => x.classList.toggle('active', x === btn));
+          fillGrid(tb.books);
+        };
+        tabRow.appendChild(btn);
+      }
+      block.appendChild(tabRow);
+      fillGrid(tabs.find(tb => tb.id === active).books);
+    } else fillGrid(books);
     if (!books.length) grid.innerHTML = `<p class="muted">—</p>`;
     block.appendChild(grid); host.appendChild(block);
   };
-  groups.forEach(([key, label]) => renderBlock(label, st.books.filter(b => b.shelf === key)));
+  groups.forEach(([key, label]) => {
+    const list = st.books.filter(b => b.shelf === key);
+    if (key === 'finished') {
+      renderBlock(label, list, null, [
+        { id: 'finished', label: shelfName('finished'), books: list.filter(b => !store.isArchivedFinished(b)) },
+        { id: 'finishedBefore26', label: shelfName('finishedBefore26'), books: list.filter(b => store.isArchivedFinished(b)) },
+      ]);
+    } else renderBlock(label, list);
+  });
   st.customShelves.forEach(cs => renderBlock(cs, st.books.filter(b => (b.customShelves || []).includes(cs)), cs));
 }
 

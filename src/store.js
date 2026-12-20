@@ -35,6 +35,7 @@ export function load() {
     }
   } catch (e) { console.warn('state load failed, starting fresh', e); }
   applyReadingProgressToState(state, readingProgressFromState(state));
+    if (migrateFinishedBefore26(state)) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
   return state;
 }
 export function save() {
@@ -48,6 +49,50 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 export const today = () => new Date().toISOString().slice(0, 10);
 
 /* ---- books ---- */
+
+// --- Finished-before-26 archive (v1.6.14) ---
+// Archived books keep shelf='finished' (stats/lists totals unchanged) plus
+// archivedBefore26=true. state.finishedBefore26MigrationAt is the one-time
+// migration marker; book.statusUpdatedAt (ms) makes shelf+archive
+// newest-wins in sync merges, so a stale pre-migration device cannot undo
+// the migration or a later status move.
+export function isArchivedFinished(b) { return !!b && b.shelf === 'finished' && !!b.archivedBefore26; }
+function archiveFinishedBooks(books, at) {
+  let changed = false;
+  for (const b of books || []) {
+    // Only unstamped books: a statusUpdatedAt means a post-migration status
+    // decision was already made for this book, so never re-archive it.
+    if (b && b.shelf === 'finished' && !b.archivedBefore26 && !(Number(b.statusUpdatedAt) > 0)) {
+      b.archivedBefore26 = true; b.statusUpdatedAt = at; changed = true;
+    }
+  }
+  return changed;
+}
+export function migrateFinishedBefore26(s) {
+  if (!s || !Array.isArray(s.books) || s.finishedBefore26MigrationAt) return false;
+  if (!s.books.length) return false; // fresh/empty: wait for sync/import/first add
+  const at = Date.now();
+  s.finishedBefore26MigrationAt = at;
+  archiveFinishedBooks(s.books, at);
+  return true;
+}
+function mergeBookStatus(fromBooks, toBooks) {
+  // Copy shelf+archive from fromBooks into matching toBooks when newer.
+  const fromById = new Map((fromBooks || []).filter(b => b && b.id).map(b => [b.id, b]));
+  let changed = false;
+  for (const tb of toBooks || []) {
+    if (!tb || !tb.id) continue;
+    const fb = fromById.get(tb.id); if (!fb || fb === tb) continue;
+    const ft = Number(fb.statusUpdatedAt) || 0, tt = Number(tb.statusUpdatedAt) || 0;
+    if (ft > tt) {
+      if (tb.shelf !== fb.shelf || !!tb.archivedBefore26 !== !!fb.archivedBefore26) changed = true;
+      tb.shelf = fb.shelf;
+      if (fb.archivedBefore26) tb.archivedBefore26 = true; else delete tb.archivedBefore26;
+      tb.statusUpdatedAt = ft;
+    }
+  }
+  return changed;
+}
 export function addBook(book) {
   const b = Object.assign({
     id: uid(), title: 'بدون عنوان', author: '', format: 'txt', cover: '', fileKey: '',
@@ -55,13 +100,21 @@ export function addBook(book) {
     progress: 0, location: '', totalPages: 0, currentPage: 0, rating: 0, review: '',
     subjects: [], isbn: '', year: '', finishedAt: null, favorite: false, olKey: '',
   }, book);
+  if (!state.finishedBefore26MigrationAt) state.finishedBefore26MigrationAt = Date.now();
+  if (!(Number(b.statusUpdatedAt) > 0)) b.statusUpdatedAt = Date.now();
   state.books.push(b); save(); return b;
 }
 export function getBook(id){ return state.books.find(b => b.id === id); }
 export function updateBook(id, patch) {
   const b = getBook(id); if (!b) return null;
+  const prevShelf = b.shelf;
   Object.assign(b, patch);
-  if (patch.shelf === 'finished' && !b.finishedAt) {
+  if (patch && ('shelf' in patch || 'archivedBefore26' in patch)) {
+    // Any explicit status choice leaves the archive (finished = normal list)
+    if (!patch.archivedBefore26) delete b.archivedBefore26;
+    b.statusUpdatedAt = Date.now();
+  }
+  if (patch.shelf === 'finished' && prevShelf !== 'finished' && !b.finishedAt) {
     b.finishedAt = new Date().toISOString(); b.progress = 100;
     pushActivity({ type: 'finished', bookId: id, text: b.title });
   }
@@ -199,7 +252,18 @@ export function importJSON(jsonText) {
     const map = new Map(cur.map(x => [x.id, x]));
     inc.forEach(x => { if (x && x.id && !map.has(x.id)) { map.set(x.id, x); cur.push(x); } });
   };
+  const beforeIds = new Set(state.books.map(b => b && b.id));
+  const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
+  const incomingMarker = Number(data.finishedBefore26MigrationAt) || 0;
   mergeById(state.books, data.books || []);
+  mergeBookStatus(data.books, state.books);
+  if (!incomingMarker) {
+    // Pre-migration export: newly arriving finished books go to the archive;
+    // books already here keep their current status (merge above).
+    archiveFinishedBooks(state.books.filter(b => b && !beforeIds.has(b.id)), localMarker || Date.now());
+  }
+  if (!localMarker) archiveFinishedBooks(state.books, incomingMarker || Date.now());
+  state.finishedBefore26MigrationAt = Math.max(localMarker, incomingMarker) || Date.now();
   applyReadingProgressToState(state, mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data)));
   mergeById(state.highlights, data.highlights || []);
   mergeById(state.sessions, data.sessions || []);
@@ -301,6 +365,16 @@ export function snapshot() { return JSON.parse(JSON.stringify(state)); }
 export function replaceState(data) {
   const mergedProgress = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {}));
   if (!data || !Array.isArray(data.books)) throw new Error('not a qari database');
+  const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
+  const remoteMarker = Number(data.finishedBefore26MigrationAt) || 0;
+  const mergedStatus = mergeBookStatus(state.books, data.books);
+  let archivedRemote = false;
+  if (!remoteMarker) {
+    // Remote predates the migration (stale device / old backup): its unstamped
+    // finished books go to the archive; matching local books merged above.
+    archivedRemote = archiveFinishedBooks(data.books, localMarker || Date.now());
+  }
+  data.finishedBefore26MigrationAt = Math.max(localMarker, remoteMarker) || Date.now();
   state = Object.assign(DEFAULTS(), data);
   state.settings = Object.assign(DEFAULTS().settings, data.settings || {});
   applyReadingProgressToState(state, mergedProgress);

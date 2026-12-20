@@ -399,3 +399,9 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 .txt-scroll,.pdf-scroll{height:100%;overflow-y:auto;padding:1rem;scroll-behavior:auto}
 .txt-scroll .txt-page{margin:0 auto 1.2rem}
 .pdf-scroll .pdf-page-slot{margin:0 auto 1rem;text-align:center}
+/* v1.6.14: finished tabs + per-card status control */
+.finished-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0 .8rem}
+.finished-tab{min-height:44px;padding:.55rem 1rem;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:999px;font-size:.95rem;cursor:pointer;touch-action:manipulation}
+.finished-tab.active{background:var(--accent);color:#fff;font-weight:700}
+.status-row{display:flex;align-items:center;gap:.45rem;margin-top:.45rem;font-size:.85rem;color:var(--muted)}
+.status-sel{flex:1;min-height:44px;min-width:0;padding:.45rem .5rem;border:1px solid var(--accent);border-radius:8px;background:transparent;color:inherit;font-size:.95rem;touch-action:manipulation}

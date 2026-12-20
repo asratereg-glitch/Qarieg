@@ -69,9 +69,10 @@ async function applyCloud(row) {
   const local = store.getState();
   const data = Object.assign({}, row.data || {}, { metaCache: local.metaCache || {} });
   data.settings = Object.assign({}, data.settings || {}, { gbKey: (local.settings && local.settings.gbKey) || '' });
+  const _remoteHash = canon(syncState(data)); // hash BEFORE replaceState merges local progress/status/archive into data, so a merge pushes back
   applying = true;
   try { store.replaceState(data); } finally { applying = false; }
-  const _remoteHash = canon(syncState(data)); const _mergedProgress = hashNow() !== _remoteHash;
+  const _mergedProgress = hashNow() !== _remoteHash;
   meta.lastHash = _mergedProgress ? _remoteHash : hashNow(); meta.lastSync = Date.now();
   meta.cloudUpdatedAt = Date.parse(row.updated_at) || Date.now(); meta.changedAt = _mergedProgress ? Date.now() : 0; saveMeta();
   if (_mergedProgress) setTimeout(() => syncNow('merged-progress'), 800);

@@ -33,6 +33,7 @@
     getMetaStale: () => getMetaStale,
     getState: () => getState,
     importJSON: () => importJSON,
+    isArchivedFinished: () => isArchivedFinished,
     listHas: () => listHas,
     listMove: () => listMove,
     listToggleBook: () => listToggleBook,
@@ -41,6 +42,7 @@
     logSession: () => logSession,
     mergeReadingProgress: () => mergeReadingProgress,
     mergeRemoteProgress: () => mergeRemoteProgress,
+    migrateFinishedBefore26: () => migrateFinishedBefore26,
     onChange: () => onChange,
     progressKeys: () => progressKeys,
     readingProgressFromState: () => readingProgressFromState,
@@ -124,6 +126,12 @@
       console.warn("state load failed, starting fresh", e);
     }
     applyReadingProgressToState(state, readingProgressFromState(state));
+    if (migrateFinishedBefore26(state)) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(state));
+      } catch {
+      }
+    }
     return state;
   }
   function save() {
@@ -138,6 +146,46 @@
   }
   var uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  function isArchivedFinished(b) {
+    return !!b && b.shelf === "finished" && !!b.archivedBefore26;
+  }
+  function archiveFinishedBooks(books, at) {
+    let changed = false;
+    for (const b of books || []) {
+      if (b && b.shelf === "finished" && !b.archivedBefore26 && !(Number(b.statusUpdatedAt) > 0)) {
+        b.archivedBefore26 = true;
+        b.statusUpdatedAt = at;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  function migrateFinishedBefore26(s) {
+    if (!s || !Array.isArray(s.books) || s.finishedBefore26MigrationAt) return false;
+    if (!s.books.length) return false;
+    const at = Date.now();
+    s.finishedBefore26MigrationAt = at;
+    archiveFinishedBooks(s.books, at);
+    return true;
+  }
+  function mergeBookStatus(fromBooks, toBooks) {
+    const fromById = new Map((fromBooks || []).filter((b) => b && b.id).map((b) => [b.id, b]));
+    let changed = false;
+    for (const tb of toBooks || []) {
+      if (!tb || !tb.id) continue;
+      const fb = fromById.get(tb.id);
+      if (!fb || fb === tb) continue;
+      const ft = Number(fb.statusUpdatedAt) || 0, tt3 = Number(tb.statusUpdatedAt) || 0;
+      if (ft > tt3) {
+        if (tb.shelf !== fb.shelf || !!tb.archivedBefore26 !== !!fb.archivedBefore26) changed = true;
+        tb.shelf = fb.shelf;
+        if (fb.archivedBefore26) tb.archivedBefore26 = true;
+        else delete tb.archivedBefore26;
+        tb.statusUpdatedAt = ft;
+      }
+    }
+    return changed;
+  }
   function addBook(book) {
     const b = Object.assign({
       id: uid(),
@@ -163,6 +211,8 @@
       favorite: false,
       olKey: ""
     }, book);
+    if (!state.finishedBefore26MigrationAt) state.finishedBefore26MigrationAt = Date.now();
+    if (!(Number(b.statusUpdatedAt) > 0)) b.statusUpdatedAt = Date.now();
     state.books.push(b);
     save();
     return b;
@@ -173,8 +223,13 @@
   function updateBook(id, patch) {
     const b = getBook(id);
     if (!b) return null;
+    const prevShelf = b.shelf;
     Object.assign(b, patch);
-    if (patch.shelf === "finished" && !b.finishedAt) {
+    if (patch && ("shelf" in patch || "archivedBefore26" in patch)) {
+      if (!patch.archivedBefore26) delete b.archivedBefore26;
+      b.statusUpdatedAt = Date.now();
+    }
+    if (patch.shelf === "finished" && prevShelf !== "finished" && !b.finishedAt) {
       b.finishedAt = (/* @__PURE__ */ new Date()).toISOString();
       b.progress = 100;
       pushActivity({ type: "finished", bookId: id, text: b.title });
@@ -427,7 +482,16 @@
         }
       });
     };
+    const beforeIds = new Set(state.books.map((b) => b && b.id));
+    const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
+    const incomingMarker = Number(data.finishedBefore26MigrationAt) || 0;
     mergeById(state.books, data.books || []);
+    mergeBookStatus(data.books, state.books);
+    if (!incomingMarker) {
+      archiveFinishedBooks(state.books.filter((b) => b && !beforeIds.has(b.id)), localMarker || Date.now());
+    }
+    if (!localMarker) archiveFinishedBooks(state.books, incomingMarker || Date.now());
+    state.finishedBefore26MigrationAt = Math.max(localMarker, incomingMarker) || Date.now();
     applyReadingProgressToState(state, mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data)));
     mergeById(state.highlights, data.highlights || []);
     mergeById(state.sessions, data.sessions || []);
@@ -557,6 +621,14 @@
   function replaceState(data) {
     const mergedProgress = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {}));
     if (!data || !Array.isArray(data.books)) throw new Error("not a qari database");
+    const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
+    const remoteMarker = Number(data.finishedBefore26MigrationAt) || 0;
+    const mergedStatus = mergeBookStatus(state.books, data.books);
+    let archivedRemote = false;
+    if (!remoteMarker) {
+      archivedRemote = archiveFinishedBooks(data.books, localMarker || Date.now());
+    }
+    data.finishedBefore26MigrationAt = Math.max(localMarker, remoteMarker) || Date.now();
     state = Object.assign(DEFAULTS(), data);
     state.settings = Object.assign(DEFAULTS().settings, data.settings || {});
     applyReadingProgressToState(state, mergedProgress);
@@ -642,6 +714,7 @@
       shelf_want: "\u0639\u0627\u064A\u0632 \u0623\u0642\u0631\u0627",
       shelf_reading: "\u0628\u0642\u0631\u0627 \u062D\u0627\u0644\u064A\u064B\u0627",
       shelf_finished: "\u062E\u0644\u0635\u062A",
+      shelf_finishedBefore26: "\u062E\u0644\u0635\u062A \u0642\u0628\u0644 26",
       shelf_translations: "\u062A\u0631\u062C\u0645\u0627\u062A",
       customShelves: "\u0631\u0641\u0648\u0641 \u0645\u062E\u0635\u0635\u0629",
       newShelf: "\u0631\u0641 \u062C\u062F\u064A\u062F",
@@ -841,6 +914,7 @@
       shelf_want: "Want to read",
       shelf_reading: "Reading",
       shelf_finished: "Finished",
+      shelf_finishedBefore26: "Finished before 26",
       shelf_translations: "Translations",
       customShelves: "Custom shelves",
       newShelf: "New shelf",
@@ -26327,7 +26401,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const hls = lib ? bookHighlights(lib.id) : [];
     const comments = lib ? bookComments(lib.id) : [];
     const myLists = lib ? listsOfBook(lib.id) : [];
-    const shelfOpts = lib ? [["translations", t("shelf_translations")], ["want", t("shelf_want")], ["reading", t("shelf_reading")], ["finished", t("shelf_finished")], ...getState().customShelves.map((s) => [s, s])] : [];
+    const shelfOpts = lib ? [["translations", t("shelf_translations")], ["want", t("shelf_want")], ["reading", t("shelf_reading")], ["finished", t("shelf_finished")], ...isArchivedFinished(lib) ? [["finishedBefore26", t("shelf_finishedBefore26")]] : [], ...getState().customShelves.map((s) => [s, s])] : [];
     const details = [
       [tr("\u0627\u0644\u0639\u0646\u0648\u0627\u0646", "Title"), title],
       [tr("\u0627\u0644\u0645\u0624\u0644\u0641", "Author"), author],
@@ -26467,6 +26541,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const sel = $6("#shelfSel", view);
     if (sel) sel.onchange = (e) => {
       const v = e.target.value;
+      if (v === "finishedBefore26") return;
       if (["want", "reading", "finished", "translations"].includes(v)) updateBook(lib.id, { shelf: v });
       else {
         const cs = new Set(lib.customShelves || []);
@@ -27219,6 +27294,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const local = getState();
     const data = Object.assign({}, remote.doc.state, { metaCache: local.metaCache || {} });
     data.settings = Object.assign({}, data.settings || {}, { gbKey: local.settings && local.settings.gbKey || "" });
+    const _remoteHash = canon(syncState(data));
     applying = true;
     try {
       replaceState(data);
@@ -27226,7 +27302,6 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       applying = false;
     }
     meta.sha = remote.sha;
-    const _remoteHash = canon(syncState(data));
     const _mergedProgress = hashNow() !== _remoteHash;
     meta.hash = _mergedProgress ? _remoteHash : hashNow();
     meta.lastSync = Date.now();
@@ -27513,13 +27588,13 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const local = getState();
     const data = Object.assign({}, row.data || {}, { metaCache: local.metaCache || {} });
     data.settings = Object.assign({}, data.settings || {}, { gbKey: local.settings && local.settings.gbKey || "" });
+    const _remoteHash = canon2(syncState2(data));
     applying2 = true;
     try {
       replaceState(data);
     } finally {
       applying2 = false;
     }
-    const _remoteHash = canon2(syncState2(data));
     const _mergedProgress = hashNow2() !== _remoteHash;
     meta2.lastHash = _mergedProgress ? _remoteHash : hashNow2();
     meta2.lastSync = Date.now();
@@ -28016,7 +28091,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.13";
+  var APP_VERSION = "1.6.14";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28342,14 +28417,18 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     el.innerHTML = `
     <div class="cover">${coverHTML(b)}</div>
     ${b.favorite ? '<span class="fav-badge">\u2764</span>' : ""}
-    ${b.shelf !== "want" ? `<span class="shelf-badge">${esc(shelfName(b.shelf))}</span>` : ""}
+    ${b.shelf !== "want" ? `<span class="shelf-badge">${esc(shelfName(isArchivedFinished(b) ? "finishedBefore26" : b.shelf))}</span>` : ""}
     ${onDelete ? `<button class="del-btn" title="${tr("\u062D\u0630\u0641 \u0645\u0646 \u0627\u0644\u0645\u0643\u062A\u0628\u0629", "Remove from library")}">\u{1F5D1}</button>` : ""}
     <div class="book-meta">
       <div class="book-title">${esc(b.title)}</div>
       <div class="book-author">${authorHTML(b.author)}</div>
       <div class="prog-row"><div class="prog-track"><div class="prog-fill" style="width:${Math.round(b.progress || 0)}%"></div></div><span class="prog-pct">${Math.round(b.progress || 0)}%</span></div>
       <button class="read-link" title="${tr("\u0627\u0642\u0631\u0627 \u0627\u0644\u0622\u0646", "Read now")}">\u{1F4D6} ${t("readDirect")}</button>
-    </div>`;
+        <label class="status-row"><span>${tr("\u0627\u0644\u062D\u0627\u0644\u0629", "Status")}</span><select class="status-sel" aria-label="${tr("\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u062D\u0627\u0644\u0629", "Change status")}">
+          ${isArchivedFinished(b) ? `<option value="finishedBefore26" selected>${esc(shelfName("finishedBefore26"))}</option>` : ""}
+          ${["finished", "want", "reading", "translations"].map((v) => `<option value="${v}"${!isArchivedFinished(b) && b.shelf === v ? " selected" : ""}>${esc(shelfName(v))}</option>`).join("")}
+        </select></label>
+      </div>`;
     el.querySelector(".read-link").onclick = (ev) => {
       ev.stopPropagation();
       startReadingBook(b);
@@ -28372,6 +28451,16 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
         }
       };
     }
+    const statusSel = el.querySelector(".status-sel");
+    statusSel.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+    statusSel.addEventListener("click", (ev) => ev.stopPropagation());
+    statusSel.onchange = () => {
+      const v = statusSel.value;
+      if (v === "finishedBefore26") return;
+      updateBook(b.id, { shelf: v });
+      toast(tr("\u2713 \u0627\u062A\u0646\u0642\u0644 \u0644\u0640 ", "\u2713 Moved to ") + shelfName(v));
+      if (onDelete) onDelete();
+    };
     return el;
   }
   function pubCard(pb, savedId) {
@@ -28536,7 +28625,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       closed = JSON.parse(localStorage.getItem("qari_shelves_closed") || "[]");
     } catch {
     }
-    const renderBlock = (title, books, removable = null) => {
+    const renderBlock = (title, books, removable = null, tabs = null) => {
       const block = document.createElement("details");
       block.className = "shelf-block";
       const id = (removable ? "c:" : "s:") + title;
@@ -28558,12 +28647,53 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       };
       const grid = document.createElement("div");
       grid.className = "grid";
-      books.forEach((b) => grid.appendChild(bookCard(b, () => renderShelves(view))));
+      const fillGrid = (list) => {
+        grid.innerHTML = "";
+        if (!list.length) grid.innerHTML = `<p class="muted">\u2014</p>`;
+        list.forEach((b) => grid.appendChild(bookCard(b, () => renderShelves(view))));
+      };
+      if (tabs) {
+        let active = "finished";
+        try {
+          active = localStorage.getItem("qari-finished-tab") || "finished";
+        } catch {
+        }
+        if (!tabs.some((tb) => tb.id === active)) active = tabs[0].id;
+        const tabRow = document.createElement("div");
+        tabRow.className = "finished-tabs";
+        tabRow.setAttribute("role", "tablist");
+        for (const tb of tabs) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("role", "tab");
+          btn.className = "finished-tab" + (tb.id === active ? " active" : "");
+          btn.textContent = `${tb.label} (${tb.books.length})`;
+          btn.onclick = () => {
+            try {
+              localStorage.setItem("qari-finished-tab", tb.id);
+            } catch {
+            }
+            tabRow.querySelectorAll(".finished-tab").forEach((x) => x.classList.toggle("active", x === btn));
+            fillGrid(tb.books);
+          };
+          tabRow.appendChild(btn);
+        }
+        block.appendChild(tabRow);
+        fillGrid(tabs.find((tb) => tb.id === active).books);
+      } else fillGrid(books);
       if (!books.length) grid.innerHTML = `<p class="muted">\u2014</p>`;
       block.appendChild(grid);
       host.appendChild(block);
     };
-    groups.forEach(([key, label]) => renderBlock(label, st.books.filter((b) => b.shelf === key)));
+    groups.forEach(([key, label]) => {
+      const list = st.books.filter((b) => b.shelf === key);
+      if (key === "finished") {
+        renderBlock(label, list, null, [
+          { id: "finished", label: shelfName("finished"), books: list.filter((b) => !isArchivedFinished(b)) },
+          { id: "finishedBefore26", label: shelfName("finishedBefore26"), books: list.filter((b) => isArchivedFinished(b)) }
+        ]);
+      } else renderBlock(label, list);
+    });
     st.customShelves.forEach((cs) => renderBlock(cs, st.books.filter((b) => (b.customShelves || []).includes(cs)), cs));
   }
   function renderSettings(view) {

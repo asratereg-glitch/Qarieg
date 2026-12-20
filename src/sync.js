@@ -89,9 +89,10 @@ async function applyRemote(remote, why) {
   const local = store.getState();
   const data = Object.assign({}, remote.doc.state, { metaCache: local.metaCache || {} });
   data.settings = Object.assign({}, data.settings || {}, { gbKey: (local.settings && local.settings.gbKey) || '' });
+  const _remoteHash = canon(syncState(data)); // hash BEFORE replaceState merges local progress/status/archive into data, so a merge pushes back
   applying = true;
   try { store.replaceState(data); } finally { applying = false; }
-  meta.sha = remote.sha; const _remoteHash = canon(syncState(data)); const _mergedProgress = hashNow() !== _remoteHash; meta.hash = _mergedProgress ? _remoteHash : hashNow(); meta.lastSync = Date.now(); meta.changedAt = _mergedProgress ? Date.now() : 0; saveMeta(); if (_mergedProgress) setTimeout(() => syncNow('merged-progress'), 800);
+  meta.sha = remote.sha; const _mergedProgress = hashNow() !== _remoteHash; meta.hash = _mergedProgress ? _remoteHash : hashNow(); meta.lastSync = Date.now(); meta.changedAt = _mergedProgress ? Date.now() : 0; saveMeta(); if (_mergedProgress) setTimeout(() => syncNow('merged-progress'), 800);
   try { hooks.onApplied(); } catch {}
   lastNote = why || '';
 }

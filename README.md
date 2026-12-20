@@ -127,3 +127,7 @@
 ## v1.5.6
 - The read-aloud voice picker now shows Arabic and English voices only (plus Automatic), hiding other languages.
 - Clarified that Salma and Shakir natural Egyptian Arabic voices appear in Microsoft Edge on Windows, not Chrome; Chrome may show only Hoda.
+
+## v1.6.14
+- مكتبتي: خلصت now has two tabs — خلصت (books finished from now on) and خلصت قبل 26 (one-time archive of the books that were already finished, e.g. the Goodreads import). The migration runs once, is idempotent, and sync merges shelf/archive by per-book status timestamp so a stale device cannot undo it.
+- Every book card in مكتبتي has a status selector (خلصت / عايز أقرا / بقرا حاليًا / ترجمات) to move the book between lists; choosing خلصت for an archived book puts it in the normal خلصت tab.
