@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.14';
+export const APP_VERSION = '1.6.15';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -181,7 +181,7 @@ async function findCover1(title, author, k) {
 export function coverHTML(book, small = false) {
   return coverImgHTML(book, book.format === 'pdf' ? '📄' : book.format === 'epub' ? '📕' : '📃');
 }
-function shelfName(s) { return ({ want: t('shelf_want'), reading: t('shelf_reading'), finished: t('shelf_finished'), translations: t('shelf_translations') })[s] || s; }
+function shelfName(s) { return ({ want: t('shelf_want'), reading: t('shelf_reading'), finished: t('shelf_finished'), translations: t('shelf_translations'), finishedBefore26: t('shelf_finishedBefore26') })[s] || s; }
 export function fmtDate(iso) { try { return new Date(iso).toLocaleDateString(getLang() === 'ar' ? 'ar-EG' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' }); } catch { return ''; } }
 
 /* ---------- theme & language ---------- */

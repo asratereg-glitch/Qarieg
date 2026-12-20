@@ -28091,7 +28091,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.14";
+  var APP_VERSION = "1.6.15";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28290,7 +28290,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     return coverImgHTML(book, book.format === "pdf" ? "\u{1F4C4}" : book.format === "epub" ? "\u{1F4D5}" : "\u{1F4C3}");
   }
   function shelfName(s) {
-    return { want: t("shelf_want"), reading: t("shelf_reading"), finished: t("shelf_finished"), translations: t("shelf_translations") }[s] || s;
+    return { want: t("shelf_want"), reading: t("shelf_reading"), finished: t("shelf_finished"), translations: t("shelf_translations"), finishedBefore26: t("shelf_finishedBefore26") }[s] || s;
   }
   function fmtDate(iso) {
     try {
