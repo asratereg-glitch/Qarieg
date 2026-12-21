@@ -181,9 +181,7 @@ export async function publishBook({ file, fileName = '', meta, format, categoryI
 export async function publishExistingBook(localBook) {
   requireToken();
   const cats = await listCategories();
-  const catId = localBook.shelf === 'translations'
-    ? ((cats.find(c => c.name === 'ترجمات') || cats[0] || {}).id || null)
-    : null;
+  const catId = null;
   let fileBlob = null;
   if (localBook.fileKey && localBook.format !== 'web') fileBlob = await db.getFile(localBook.fileKey);
   const row = await publishBook({
@@ -244,7 +242,7 @@ export function saveToMyLibrary(input, fileBlob) { input = {...input, public_fil
   const found = findSavedBook(input);
   if (found) return found;
   const catName = input.categoryName || getCachedCategoryName(input.category_id);
-  const shelf = catName === 'ترجمات' ? 'translations' : 'want';
+  const shelf = catName === 'ترجمات' ? 'reading' : 'want';
   const fileKey = input.public_file_path ? 'file-' + store.uid() : '';
   const b = store.addBook({
     title: input.title, author: input.author || '', format: input.format || 'web',

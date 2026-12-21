@@ -35,7 +35,7 @@ export function load() {
     }
   } catch (e) { console.warn('state load failed, starting fresh', e); }
   applyReadingProgressToState(state, readingProgressFromState(state));
-    if (migrateFinishedBefore26(state)) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+    if (migrateTranslationsShelf(state.books, true) | migrateFinishedBefore26(state)) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
   return state;
 }
 export function save() {
@@ -68,7 +68,38 @@ function archiveFinishedBooks(books, at) {
   }
   return changed;
 }
-export function migrateFinishedBefore26(s) {
+// v1.6.16: translations shelf removed; its books live on reading.
+// Any translations book from an old cached version, stale sync, or old
+// import/export is converted to reading. Idempotent.
+export function normalizeShelfValue(shelf) { return shelf === "translations" ? "reading" : shelf; }
+export function migrateTranslationsShelf(books, stamp) {
+  let changed = false;
+  for (const b of books || []) {
+    if (b && b.shelf === "translations") {
+      b.shelf = "reading";
+      if (stamp) b.statusUpdatedAt = Math.max(Date.now(), Number(b.statusUpdatedAt) || 0);
+      changed = true;
+    }
+  }
+  return changed;
+}
+// Last-read order: newest read first. Read time = max(lastRead,
+// progressUpdatedAt). Never-read books follow, by finishedAt then
+// addedAt; ties by addedAt, title, id (deterministic).
+function ts(v) { const n = typeof v === "number" ? v : Date.parse(v || ""); return Number.isFinite(n) && n > 0 ? n : 0; }
+export function lastReadTime(book) { return book ? Math.max(ts(book.lastRead), ts(book.progressUpdatedAt)) : 0; }
+export function sortByLastRead(books) {
+  return [...(books || [])].sort((a, b) => {
+    const ra = lastReadTime(a), rb = lastReadTime(b);
+    if ((ra > 0) !== (rb > 0)) return ra > 0 ? -1 : 1;
+    if (ra !== rb) return rb - ra;
+    if (!ra && ts(a.finishedAt) !== ts(b.finishedAt)) return ts(b.finishedAt) - ts(a.finishedAt);
+    if (ts(a.addedAt) !== ts(b.addedAt)) return ts(b.addedAt) - ts(a.addedAt);
+    const t = String(a.title || "").localeCompare(String(b.title || ""));
+    return t || String(a.id || "").localeCompare(String(b.id || ""));
+  });
+}
+function migrateFinishedBefore26(s) {
   if (!s || !Array.isArray(s.books) || s.finishedBefore26MigrationAt) return false;
   if (!s.books.length) return false; // fresh/empty: wait for sync/import/first add
   const at = Date.now();
@@ -80,6 +111,7 @@ function mergeBookStatus(fromBooks, toBooks) {
   // Copy shelf+archive from fromBooks into matching toBooks when newer.
   const fromById = new Map((fromBooks || []).filter(b => b && b.id).map(b => [b.id, b]));
   let changed = false;
+  migrateTranslationsShelf(fromBooks); migrateTranslationsShelf(toBooks);
   for (const tb of toBooks || []) {
     if (!tb || !tb.id) continue;
     const fb = fromById.get(tb.id); if (!fb || fb === tb) continue;
@@ -94,6 +126,7 @@ function mergeBookStatus(fromBooks, toBooks) {
   return changed;
 }
 export function addBook(book) {
+  if (book) book.shelf = normalizeShelfValue(book.shelf);
   const b = Object.assign({
     id: uid(), title: 'بدون عنوان', author: '', format: 'txt', cover: '', fileKey: '',
     source: 'local', addedAt: new Date().toISOString(), shelf: 'want', customShelves: [],
@@ -106,6 +139,7 @@ export function addBook(book) {
 }
 export function getBook(id){ return state.books.find(b => b.id === id); }
 export function updateBook(id, patch) {
+  if (patch && patch.shelf) patch.shelf = normalizeShelfValue(patch.shelf);
   const b = getBook(id); if (!b) return null;
   const prevShelf = b.shelf;
   Object.assign(b, patch);
@@ -256,7 +290,7 @@ export function importJSON(jsonText) {
   const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
   const incomingMarker = Number(data.finishedBefore26MigrationAt) || 0;
   mergeById(state.books, data.books || []);
-  mergeBookStatus(data.books, state.books);
+  migrateTranslationsShelf(data.books); mergeBookStatus(data.books, state.books);
   if (!incomingMarker) {
     // Pre-migration export: newly arriving finished books go to the archive;
     // books already here keep their current status (merge above).
@@ -367,7 +401,7 @@ export function replaceState(data) {
   if (!data || !Array.isArray(data.books)) throw new Error('not a qari database');
   const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
   const remoteMarker = Number(data.finishedBefore26MigrationAt) || 0;
-  const mergedStatus = mergeBookStatus(state.books, data.books);
+  const mergedStatus = migrateTranslationsShelf(data.books); mergeBookStatus(state.books, data.books);
   let archivedRemote = false;
   if (!remoteMarker) {
     // Remote predates the migration (stale device / old backup): its unstamped

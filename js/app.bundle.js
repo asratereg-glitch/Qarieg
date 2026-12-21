@@ -34,6 +34,7 @@
     getState: () => getState,
     importJSON: () => importJSON,
     isArchivedFinished: () => isArchivedFinished,
+    lastReadTime: () => lastReadTime,
     listHas: () => listHas,
     listMove: () => listMove,
     listToggleBook: () => listToggleBook,
@@ -42,7 +43,8 @@
     logSession: () => logSession,
     mergeReadingProgress: () => mergeReadingProgress,
     mergeRemoteProgress: () => mergeRemoteProgress,
-    migrateFinishedBefore26: () => migrateFinishedBefore26,
+    migrateTranslationsShelf: () => migrateTranslationsShelf,
+    normalizeShelfValue: () => normalizeShelfValue,
     onChange: () => onChange,
     progressKeys: () => progressKeys,
     readingProgressFromState: () => readingProgressFromState,
@@ -58,6 +60,7 @@
     sessionsThisYear: () => sessionsThisYear,
     setMeta: () => setMeta,
     snapshot: () => snapshot,
+    sortByLastRead: () => sortByLastRead,
     today: () => today,
     toggleFavorite: () => toggleFavorite,
     uid: () => uid,
@@ -126,7 +129,7 @@
       console.warn("state load failed, starting fresh", e);
     }
     applyReadingProgressToState(state, readingProgressFromState(state));
-    if (migrateFinishedBefore26(state)) {
+    if (migrateTranslationsShelf(state.books, true) | migrateFinishedBefore26(state)) {
       try {
         localStorage.setItem(KEY, JSON.stringify(state));
       } catch {
@@ -160,6 +163,38 @@
     }
     return changed;
   }
+  function normalizeShelfValue(shelf) {
+    return shelf === "translations" ? "reading" : shelf;
+  }
+  function migrateTranslationsShelf(books, stamp) {
+    let changed = false;
+    for (const b of books || []) {
+      if (b && b.shelf === "translations") {
+        b.shelf = "reading";
+        if (stamp) b.statusUpdatedAt = Math.max(Date.now(), Number(b.statusUpdatedAt) || 0);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  function ts(v) {
+    const n = typeof v === "number" ? v : Date.parse(v || "");
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  function lastReadTime(book) {
+    return book ? Math.max(ts(book.lastRead), ts(book.progressUpdatedAt)) : 0;
+  }
+  function sortByLastRead(books) {
+    return [...books || []].sort((a, b) => {
+      const ra = lastReadTime(a), rb = lastReadTime(b);
+      if (ra > 0 !== rb > 0) return ra > 0 ? -1 : 1;
+      if (ra !== rb) return rb - ra;
+      if (!ra && ts(a.finishedAt) !== ts(b.finishedAt)) return ts(b.finishedAt) - ts(a.finishedAt);
+      if (ts(a.addedAt) !== ts(b.addedAt)) return ts(b.addedAt) - ts(a.addedAt);
+      const t2 = String(a.title || "").localeCompare(String(b.title || ""));
+      return t2 || String(a.id || "").localeCompare(String(b.id || ""));
+    });
+  }
   function migrateFinishedBefore26(s) {
     if (!s || !Array.isArray(s.books) || s.finishedBefore26MigrationAt) return false;
     if (!s.books.length) return false;
@@ -171,6 +206,8 @@
   function mergeBookStatus(fromBooks, toBooks) {
     const fromById = new Map((fromBooks || []).filter((b) => b && b.id).map((b) => [b.id, b]));
     let changed = false;
+    migrateTranslationsShelf(fromBooks);
+    migrateTranslationsShelf(toBooks);
     for (const tb of toBooks || []) {
       if (!tb || !tb.id) continue;
       const fb = fromById.get(tb.id);
@@ -187,6 +224,7 @@
     return changed;
   }
   function addBook(book) {
+    if (book) book.shelf = normalizeShelfValue(book.shelf);
     const b = Object.assign({
       id: uid(),
       title: "\u0628\u062F\u0648\u0646 \u0639\u0646\u0648\u0627\u0646",
@@ -221,6 +259,7 @@
     return state.books.find((b) => b.id === id);
   }
   function updateBook(id, patch) {
+    if (patch && patch.shelf) patch.shelf = normalizeShelfValue(patch.shelf);
     const b = getBook(id);
     if (!b) return null;
     const prevShelf = b.shelf;
@@ -486,6 +525,7 @@
     const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
     const incomingMarker = Number(data.finishedBefore26MigrationAt) || 0;
     mergeById(state.books, data.books || []);
+    migrateTranslationsShelf(data.books);
     mergeBookStatus(data.books, state.books);
     if (!incomingMarker) {
       archiveFinishedBooks(state.books.filter((b) => b && !beforeIds.has(b.id)), localMarker || Date.now());
@@ -553,8 +593,8 @@
   function readingProgressFromState(s) {
     let map = mergeReadingProgress(s && s.readingProgress, null);
     for (const b of s && s.books || []) {
-      const ts = b.progressUpdatedAt || Date.parse(b.lastRead || "") || 0;
-      const e = progressEntry(b, ts);
+      const ts2 = b.progressUpdatedAt || Date.parse(b.lastRead || "") || 0;
+      const e = progressEntry(b, ts2);
       if (!e) continue;
       const add = {};
       for (const k of progressKeys(b)) add[k] = e;
@@ -623,7 +663,8 @@
     if (!data || !Array.isArray(data.books)) throw new Error("not a qari database");
     const localMarker = Number(state.finishedBefore26MigrationAt) || 0;
     const remoteMarker = Number(data.finishedBefore26MigrationAt) || 0;
-    const mergedStatus = mergeBookStatus(state.books, data.books);
+    const mergedStatus = migrateTranslationsShelf(data.books);
+    mergeBookStatus(state.books, data.books);
     let archivedRemote = false;
     if (!remoteMarker) {
       archivedRemote = archiveFinishedBooks(data.books, localMarker || Date.now());
@@ -715,7 +756,6 @@
       shelf_reading: "\u0628\u0642\u0631\u0627 \u062D\u0627\u0644\u064A\u064B\u0627",
       shelf_finished: "\u062E\u0644\u0635\u062A",
       shelf_finishedBefore26: "\u062E\u0644\u0635\u062A \u0642\u0628\u0644 26",
-      shelf_translations: "\u062A\u0631\u062C\u0645\u0627\u062A",
       customShelves: "\u0631\u0641\u0648\u0641 \u0645\u062E\u0635\u0635\u0629",
       newShelf: "\u0631\u0641 \u062C\u062F\u064A\u062F",
       shelfNamePh: "\u0627\u0633\u0645 \u0627\u0644\u0631\u0641\u2026",
@@ -915,7 +955,6 @@
       shelf_reading: "Reading",
       shelf_finished: "Finished",
       shelf_finishedBefore26: "Finished before 26",
-      shelf_translations: "Translations",
       customShelves: "Custom shelves",
       newShelf: "New shelf",
       shelfNamePh: "Shelf name\u2026",
@@ -22758,7 +22797,7 @@ ${suffix}`;
   async function publishExistingBook(localBook) {
     requireToken();
     const cats = await listCategories();
-    const catId = localBook.shelf === "translations" ? (cats.find((c) => c.name === "\u062A\u0631\u062C\u0645\u0627\u062A") || cats[0] || {}).id || null : null;
+    const catId = null;
     let fileBlob = null;
     if (localBook.fileKey && localBook.format !== "web") fileBlob = await getFile(localBook.fileKey);
     const row = await publishBook({
@@ -22839,7 +22878,7 @@ ${suffix}`;
     const found = findSavedBook(input);
     if (found) return found;
     const catName = input.categoryName || getCachedCategoryName(input.category_id);
-    const shelf = catName === "\u062A\u0631\u062C\u0645\u0627\u062A" ? "translations" : "want";
+    const shelf = catName === "\u062A\u0631\u062C\u0645\u0627\u062A" ? "reading" : "want";
     const fileKey = input.public_file_path ? "file-" + uid() : "";
     const b = addBook({
       title: input.title,
@@ -26401,7 +26440,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const hls = lib ? bookHighlights(lib.id) : [];
     const comments = lib ? bookComments(lib.id) : [];
     const myLists = lib ? listsOfBook(lib.id) : [];
-    const shelfOpts = lib ? [["translations", t("shelf_translations")], ["want", t("shelf_want")], ["reading", t("shelf_reading")], ["finished", t("shelf_finished")], ...isArchivedFinished(lib) ? [["finishedBefore26", t("shelf_finishedBefore26")]] : [], ...getState().customShelves.map((s) => [s, s])] : [];
+    const shelfOpts = lib ? [["want", t("shelf_want")], ["reading", t("shelf_reading")], ["finished", t("shelf_finished")], ...isArchivedFinished(lib) ? [["finishedBefore26", t("shelf_finishedBefore26")]] : [], ...getState().customShelves.map((s) => [s, s])] : [];
     const details = [
       [tr("\u0627\u0644\u0639\u0646\u0648\u0627\u0646", "Title"), title],
       [tr("\u0627\u0644\u0645\u0624\u0644\u0641", "Author"), author],
@@ -26542,7 +26581,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     if (sel) sel.onchange = (e) => {
       const v = e.target.value;
       if (v === "finishedBefore26") return;
-      if (["want", "reading", "finished", "translations"].includes(v)) updateBook(lib.id, { shelf: v });
+      if (["want", "reading", "finished"].includes(v)) updateBook(lib.id, { shelf: v });
       else {
         const cs = new Set(lib.customShelves || []);
         cs.has(v) ? cs.delete(v) : cs.add(v);
@@ -28091,7 +28130,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.15";
+  var APP_VERSION = "1.6.16";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28290,7 +28329,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     return coverImgHTML(book, book.format === "pdf" ? "\u{1F4C4}" : book.format === "epub" ? "\u{1F4D5}" : "\u{1F4C3}");
   }
   function shelfName(s) {
-    return { want: t("shelf_want"), reading: t("shelf_reading"), finished: t("shelf_finished"), translations: t("shelf_translations"), finishedBefore26: t("shelf_finishedBefore26") }[s] || s;
+    return { want: t("shelf_want"), reading: t("shelf_reading"), finished: t("shelf_finished"), finishedBefore26: t("shelf_finishedBefore26") }[s] || s;
   }
   function fmtDate(iso) {
     try {
@@ -28426,7 +28465,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       <button class="read-link" title="${tr("\u0627\u0642\u0631\u0627 \u0627\u0644\u0622\u0646", "Read now")}">\u{1F4D6} ${t("readDirect")}</button>
         <label class="status-row"><span>${tr("\u0627\u0644\u062D\u0627\u0644\u0629", "Status")}</span><select class="status-sel" aria-label="${tr("\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u062D\u0627\u0644\u0629", "Change status")}">
           ${isArchivedFinished(b) ? `<option value="finishedBefore26" selected>${esc(shelfName("finishedBefore26"))}</option>` : ""}
-          ${["finished", "want", "reading", "translations"].map((v) => `<option value="${v}"${!isArchivedFinished(b) && b.shelf === v ? " selected" : ""}>${esc(shelfName(v))}</option>`).join("")}
+          ${["finished", "want", "reading"].map((v) => `<option value="${v}"${!isArchivedFinished(b) && b.shelf === v ? " selected" : ""}>${esc(shelfName(v))}</option>`).join("")}
         </select></label>
       </div>`;
     el.querySelector(".read-link").onclick = (ev) => {
@@ -28603,7 +28642,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
   function renderShelves(view) {
     const st = getState();
-    const groups = [["translations", t("shelf_translations")], ["reading", t("shelf_reading")], ["want", t("shelf_want")], ["finished", t("shelf_finished")]];
+    const groups = [["reading", t("shelf_reading")], ["want", t("shelf_want")], ["finished", t("shelf_finished")]];
     view.innerHTML = `<div class="view-head"><h1>${t("navShelves")}</h1></div>
     <div class="search-row" id="newShelfRow" style="max-width:420px"><input id="newShelfName" placeholder="${t("shelfNamePh")}"><button id="newShelfBtn" class="btn">\uFF0B ${t("newShelf")}</button></div>
     <div id="shelfBlocks"></div>`;
@@ -28650,7 +28689,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       const fillGrid = (list) => {
         grid.innerHTML = "";
         if (!list.length) grid.innerHTML = `<p class="muted">\u2014</p>`;
-        list.forEach((b) => grid.appendChild(bookCard(b, () => renderShelves(view))));
+        sortByLastRead(list).forEach((b) => grid.appendChild(bookCard(b, () => renderShelves(view))));
       };
       if (tabs) {
         let active = "finished";

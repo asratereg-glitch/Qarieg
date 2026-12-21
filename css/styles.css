@@ -206,7 +206,7 @@ html[data-device=phone] #mainnav a[data-route="account"]{margin-inline-start:0}
 .lib-filter{display:flex;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap}
 .lib-filter input{flex:1;min-width:200px;max-width:380px}
 .fav-badge,.shelf-badge.fav{position:absolute;top:.5rem;inset-inline-end:.5rem;background:rgba(0,0,0,.55);color:#ff6b81;font-size:.8rem;padding:.1rem .4rem;border-radius:20px;z-index:2}
-.del-btn{position:absolute;top:.5rem;inset-inline-end:.5rem;z-index:2;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:20px;font-size:.68rem;padding:.14rem .34rem;cursor:pointer;line-height:1;touch-action:manipulation}
+.del-btn{position:absolute;width:1.5rem;height:1.5rem;padding:0;display:grid;place-items:center;font-size:.72rem;line-height:1;border-radius:50%;background:rgba(255,255,255,.92);color:#333;box-shadow:0 1px 4px rgba(0,0,0,.35);top:.5rem;inset-inline-end:.5rem;z-index:2;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:20px;font-size:.68rem;padding:.14rem .34rem;cursor:pointer;line-height:1;touch-action:manipulation}
 .del-btn:hover{background:rgba(180,40,40,.85)}
 .fav-badge + .shelf-badge + .del-btn,.fav-badge + .del-btn{top:2.3rem}
 .bp-author{color:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
@@ -372,8 +372,7 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 .pub-cover-btn{position:absolute;top:.45rem;inset-inline-start:.45rem;z-index:3;width:1.5rem;height:1.5rem;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.92);font-size:.72rem;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;padding:0}
 /* Visually smaller trash/cover icons, but a 40px tap target via ::after. */
 .pub-del-btn::after,.pub-cover-btn::after{content:"";position:absolute;inset:-8px}
-.del-btn{position:relative}
-.del-btn::after{content:"";position:absolute;inset:-10px -6px}
+.del-btn::after{content:"";position:absolute;inset:-8px}
 /* In-app confirm / cover dialogs. */
 .qari-dialog-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem}
 .qari-dialog{background:var(--surface,#fff);color:var(--text,#111);border-radius:1rem;padding:1.25rem;max-width:26rem;width:100%;max-height:92vh;overflow:auto;box-shadow:0 1rem 3rem rgba(0,0,0,.35)}

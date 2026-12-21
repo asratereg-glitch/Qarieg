@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.15';
+export const APP_VERSION = '1.6.16';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -181,7 +181,7 @@ async function findCover1(title, author, k) {
 export function coverHTML(book, small = false) {
   return coverImgHTML(book, book.format === 'pdf' ? '📄' : book.format === 'epub' ? '📕' : '📃');
 }
-function shelfName(s) { return ({ want: t('shelf_want'), reading: t('shelf_reading'), finished: t('shelf_finished'), translations: t('shelf_translations'), finishedBefore26: t('shelf_finishedBefore26') })[s] || s; }
+function shelfName(s) { return ({ want: t('shelf_want'), reading: t('shelf_reading'), finished: t('shelf_finished'), finishedBefore26: t('shelf_finishedBefore26') })[s] || s; }
 export function fmtDate(iso) { try { return new Date(iso).toLocaleDateString(getLang() === 'ar' ? 'ar-EG' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' }); } catch { return ''; } }
 
 /* ---------- theme & language ---------- */
@@ -314,7 +314,7 @@ function bookCard(b, onDelete = null) {
       <button class="read-link" title="${tr('اقرا الآن', 'Read now')}">📖 ${t('readDirect')}</button>
         <label class="status-row"><span>${tr('الحالة', 'Status')}</span><select class="status-sel" aria-label="${tr('تغيير الحالة', 'Change status')}">
           ${store.isArchivedFinished(b) ? `<option value="finishedBefore26" selected>${esc(shelfName('finishedBefore26'))}</option>` : ''}
-          ${['finished', 'want', 'reading', 'translations'].map(v => `<option value="${v}"${!store.isArchivedFinished(b) && b.shelf === v ? ' selected' : ''}>${esc(shelfName(v))}</option>`).join('')}
+          ${['finished', 'want', 'reading'].map(v => `<option value="${v}"${!store.isArchivedFinished(b) && b.shelf === v ? ' selected' : ''}>${esc(shelfName(v))}</option>`).join('')}
         </select></label>
       </div>`;
   el.querySelector('.read-link').onclick = ev => { ev.stopPropagation(); startReadingBook(b); };
@@ -451,7 +451,7 @@ async function renderLibrary(view) {
 /* ---------- shelves ---------- */
 function renderShelves(view) {
   const st = store.getState();
-  const groups = [['translations', t('shelf_translations')], ['reading', t('shelf_reading')], ['want', t('shelf_want')], ['finished', t('shelf_finished')]];
+  const groups = [['reading', t('shelf_reading')], ['want', t('shelf_want')], ['finished', t('shelf_finished')]];
   view.innerHTML = `<div class="view-head"><h1>${t('navShelves')}</h1></div>
     <div class="search-row" id="newShelfRow" style="max-width:420px"><input id="newShelfName" placeholder="${t('shelfNamePh')}"><button id="newShelfBtn" class="btn">＋ ${t('newShelf')}</button></div>
     <div id="shelfBlocks"></div>`;
@@ -477,7 +477,7 @@ function renderShelves(view) {
     const fillGrid = list => {
       grid.innerHTML = '';
       if (!list.length) grid.innerHTML = `<p class="muted">—</p>`;
-      list.forEach(b => grid.appendChild(bookCard(b, () => renderShelves(view))));
+      store.sortByLastRead(list).forEach(b => grid.appendChild(bookCard(b, () => renderShelves(view))));
     };
     if (tabs) {
       let active = 'finished';
