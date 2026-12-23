@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.16';
+export const APP_VERSION = '1.6.17';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -627,7 +627,7 @@ const syncText = () => {
 };
 function updateSyncUi() {
   const c = $('#syncChip'); const i = sync.info();
-  if (c) { c.style.display = (i.connected && auth.isAdmin()) ? '' : 'none'; c.textContent = ({ idle: '☁✓', syncing: '☁…', error: '☁✕', off: '☁' })[i.status] || '☁'; c.title = syncText(); c.dataset.s = i.status; }
+  if (c) { c.style.display = auth.isAdmin() ? '' : 'none'; c.textContent = ({ idle: '☁✓', syncing: '☁…', error: '☁✕', off: '☁' })[i.status] || '☁'; c.title = syncText(); c.dataset.s = i.status; const cl = cloudsync.info(); const last = Math.max(i.lastSync || 0, cl.lastSync || 0); c.textContent += ' ' + ((cl.status === 'syncing' || i.status === 'syncing') ? 'جارٍ المزامنة…' : !navigator.onLine ? 'غير متصل' : (cl.status === 'error' || i.status === 'error') ? 'خطأ بالمزامنة — دوس للمحاولة' : last ? 'متزامن ' + new Date(last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'دوس للمزامنة') + (i.connected ? '' : ' · مفيش ملف قاعدة بيانات مربوط'); c.title = c.textContent; }
   const sb = $('#syncStatus'); if (sb) sb.textContent = syncText();
   const sn = $('#syncNote'); if (sn) sn.textContent = i.note || '';
   let bn = $('#syncBanner');
@@ -857,7 +857,7 @@ async function boot() {
   await dbfile.init(); updateDbChip();
   const sc = document.createElement('button'); sc.id = 'syncChip'; sc.className = 'icon-btn'; sc.style.display = 'none'; sc.onclick = () => { location.hash = '#/settings'; }; $('#topbar').appendChild(sc);
   sync.configure({ lang: getLang, onApplied: () => { applySettings(); route(); } });
-  sync.onStatus(updateSyncUi);
+  sync.onStatus(updateSyncUi); cloudsync.onStatus(updateSyncUi); window.addEventListener('online', updateSyncUi); window.addEventListener('offline', updateSyncUi);
   sync.init(); updateSyncUi();
   // Supabase Auth + cloud sync (optional: the app stays fully local when logged out)
   await auth.initAuth();

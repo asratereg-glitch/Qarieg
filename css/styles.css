@@ -404,3 +404,15 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 .finished-tab.active{background:var(--accent);color:#fff;font-weight:700}
 .status-row{display:flex;align-items:center;gap:.45rem;margin-top:.45rem;font-size:.85rem;color:var(--muted)}
 .status-sel{flex:1;min-height:44px;min-width:0;padding:.45rem .5rem;border:1px solid var(--accent);border-radius:8px;background:transparent;color:inherit;font-size:.95rem;touch-action:manipulation}
+
+/* v1.6.17 reader fixes */
+.turn-zone{z-index:8;width:64px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+@media (max-width:640px){.turn-zone{width:72px}}
+#readerTop,#readerBottom{z-index:9}
+#readerBottom button{min-width:52px;min-height:48px;touch-action:manipulation}
+#readerClose{min-width:44px;min-height:44px;touch-action:manipulation}
+#readerOverlay.chrome-hidden #readerTop{opacity:1!important;visibility:visible!important;pointer-events:none!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#readerOverlay.chrome-hidden #readerTop>*:not(#readerClose){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#readerOverlay.chrome-hidden #readerClose{opacity:.85!important;visibility:visible!important;pointer-events:auto!important;background:rgba(127,127,127,.25);border-radius:12px}
+#readerOverlay.chrome-hidden #readerBottom{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#syncChip{min-height:40px;touch-action:manipulation;cursor:pointer;width:auto;padding:0 10px;font-size:13px}

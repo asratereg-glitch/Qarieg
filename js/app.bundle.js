@@ -25815,19 +25815,31 @@ ${suffix}`;
     document.addEventListener("selectionchange", () => {
       if (R && R.txtPages) maybeShowTxtSel();
     });
-    $4("#prevZone").onclick = prev;
-    $4("#nextZone").onclick = next;
+    bindTap($4("#prevZone"), () => {
+      prev();
+      pokeReaderChrome();
+    });
+    bindTap($4("#nextZone"), () => {
+      next();
+      pokeReaderChrome();
+    });
     document.addEventListener("keydown", (e) => {
       if (!R || $4("#readerOverlay").classList.contains("hidden")) return;
       if (e.key === "ArrowLeft") document.documentElement.dir === "rtl" ? next() : prev();
       if (e.key === "ArrowRight") document.documentElement.dir === "rtl" ? prev() : next();
       if (e.key === "Escape") closeReader();
     });
-    $4("#readerClose").onclick = () => closeReader(true);
+    bindTap($4("#readerClose"), () => closeReader(true));
     const pb = $4("#readerPrevBtn");
-    if (pb) pb.onclick = () => navPrev();
+    if (pb) bindTap(pb, () => {
+      navPrev();
+      pokeReaderChrome();
+    });
     const nb = $4("#readerNextBtn");
-    if (nb) nb.onclick = () => navNext();
+    if (nb) bindTap(nb, () => {
+      navNext();
+      pokeReaderChrome();
+    });
     $4("#ttsBtn").onclick = toggleTts;
     if (!$4("#moBtn")) {
       const actions = $4("#readerActions");
@@ -25900,10 +25912,52 @@ ${suffix}`;
       toggleReaderChrome();
     });
   }
+  var chromeTimer = null;
+  function showReaderChrome() {
+    const ov = $4("#readerOverlay");
+    if (!ov) return;
+    ov.classList.remove("chrome-hidden");
+    clearTimeout(chromeTimer);
+    chromeTimer = setTimeout(() => {
+      const o = $4("#readerOverlay");
+      if (o && o.classList.contains("open")) o.classList.add("chrome-hidden");
+    }, 3500);
+  }
+  function hideReaderChrome() {
+    const ov = $4("#readerOverlay");
+    if (!ov) return;
+    clearTimeout(chromeTimer);
+    ov.classList.add("chrome-hidden");
+  }
+  function pokeReaderChrome() {
+    const ov = $4("#readerOverlay");
+    if (ov && ov.classList.contains("open") && !ov.classList.contains("chrome-hidden")) showReaderChrome();
+  }
+  function bindTap(el, fn) {
+    if (!el || el._tapBound) return;
+    el._tapBound = 1;
+    let sx = 0, sy = 0, last = 0;
+    el.addEventListener("pointerdown", (e) => {
+      sx = e.clientX;
+      sy = e.clientY;
+    }, { passive: true });
+    el.addEventListener("pointerup", (e) => {
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 14) return;
+      last = Date.now();
+      e.preventDefault();
+      fn(e);
+    });
+    el.addEventListener("click", (e) => {
+      if (Date.now() - last < 500) return;
+      last = Date.now();
+      fn(e);
+    });
+  }
   function toggleReaderChrome() {
     const ov = $4("#readerOverlay");
     if (!ov) return;
-    ov.classList.toggle("chrome-hidden");
+    if (ov.classList.contains("chrome-hidden")) showReaderChrome();
+    else hideReaderChrome();
   }
   function showSettingsPanel() {
     const s = getState().settings;
@@ -27576,6 +27630,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     }
   };
   var tt2 = (ar2, en) => hooks2.lang() === "ar" ? ar2 : en;
+  var onStatus3 = (fn) => subs4.add(fn);
   var configure2 = (h) => Object.assign(hooks2, h);
   var info3 = () => ({
     status: status3,
@@ -28130,7 +28185,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.16";
+  var APP_VERSION = "1.6.17";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28904,10 +28959,14 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     const c = $9("#syncChip");
     const i = info2();
     if (c) {
-      c.style.display = i.connected && isAdmin() ? "" : "none";
+      c.style.display = isAdmin() ? "" : "none";
       c.textContent = { idle: "\u2601\u2713", syncing: "\u2601\u2026", error: "\u2601\u2715", off: "\u2601" }[i.status] || "\u2601";
       c.title = syncText();
       c.dataset.s = i.status;
+      const cl = info3();
+      const last = Math.max(i.lastSync || 0, cl.lastSync || 0);
+      c.textContent += " " + (cl.status === "syncing" || i.status === "syncing" ? "\u062C\u0627\u0631\u064D \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629\u2026" : !navigator.onLine ? "\u063A\u064A\u0631 \u0645\u062A\u0635\u0644" : cl.status === "error" || i.status === "error" ? "\u062E\u0637\u0623 \u0628\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u2014 \u062F\u0648\u0633 \u0644\u0644\u0645\u062D\u0627\u0648\u0644\u0629" : last ? "\u0645\u062A\u0632\u0627\u0645\u0646 " + new Date(last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "\u062F\u0648\u0633 \u0644\u0644\u0645\u0632\u0627\u0645\u0646\u0629") + (i.connected ? "" : " \xB7 \u0645\u0641\u064A\u0634 \u0645\u0644\u0641 \u0642\u0627\u0639\u062F\u0629 \u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0631\u0628\u0648\u0637");
+      c.title = c.textContent;
     }
     const sb = $9("#syncStatus");
     if (sb) sb.textContent = syncText();
@@ -29240,6 +29299,9 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       route();
     } });
     onStatus2(updateSyncUi);
+    onStatus3(updateSyncUi);
+    window.addEventListener("online", updateSyncUi);
+    window.addEventListener("offline", updateSyncUi);
     init2();
     updateSyncUi();
     await initAuth();
