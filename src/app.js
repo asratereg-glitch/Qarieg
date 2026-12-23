@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.17';
+export const APP_VERSION = '1.6.18';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -855,7 +855,7 @@ async function boot() {
   chip.onclick = async () => { const i = dbfile.info(); if (i.status === 'needs-permission') { try { await dbfile.grant(); } catch {} } else location.hash = '#/settings'; };
   dbfile.onStatus(() => { updateDbChip(); const sb = $('#dbStatus'); if (sb) sb.textContent = dbText(); });
   await dbfile.init(); updateDbChip();
-  const sc = document.createElement('button'); sc.id = 'syncChip'; sc.className = 'icon-btn'; sc.style.display = 'none'; sc.onclick = () => { location.hash = '#/settings'; }; $('#topbar').appendChild(sc);
+  const sc = document.createElement('button'); sc.id = 'syncChip'; sc.className = 'icon-btn'; sc.style.display = 'none'; sc.onclick = async () => { await Promise.allSettled([cloudsync.syncNow('manual'), sync.syncNow('manual')]); updateSyncUi(); }; $('#topbar').appendChild(sc);
   sync.configure({ lang: getLang, onApplied: () => { applySettings(); route(); } });
   sync.onStatus(updateSyncUi); cloudsync.onStatus(updateSyncUi); window.addEventListener('online', updateSyncUi); window.addEventListener('offline', updateSyncUi);
   sync.init(); updateSyncUi();

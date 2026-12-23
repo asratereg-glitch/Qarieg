@@ -28185,7 +28185,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.17";
+  var APP_VERSION = "1.6.18";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -29290,8 +29290,9 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     sc.id = "syncChip";
     sc.className = "icon-btn";
     sc.style.display = "none";
-    sc.onclick = () => {
-      location.hash = "#/settings";
+    sc.onclick = async () => {
+      await Promise.allSettled([syncNow2("manual"), syncNow("manual")]);
+      updateSyncUi();
     };
     $9("#topbar").appendChild(sc);
     configure({ lang: getLang, onApplied: () => {
