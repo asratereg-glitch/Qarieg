@@ -25002,6 +25002,7 @@ ${suffix}`;
     });
   }
   async function openReader(book) {
+    showReaderChrome();
     const ov = $4("#readerOverlay");
     ov.classList.remove("hidden");
     document.body.style.overflow = "hidden";
@@ -25920,7 +25921,7 @@ ${suffix}`;
     clearTimeout(chromeTimer);
     chromeTimer = setTimeout(() => {
       const o = $4("#readerOverlay");
-      if (o && o.classList.contains("open")) o.classList.add("chrome-hidden");
+      if (o && !o.classList.contains("hidden")) o.classList.add("chrome-hidden");
     }, 3500);
   }
   function hideReaderChrome() {
@@ -25931,7 +25932,7 @@ ${suffix}`;
   }
   function pokeReaderChrome() {
     const ov = $4("#readerOverlay");
-    if (ov && ov.classList.contains("open") && !ov.classList.contains("chrome-hidden")) showReaderChrome();
+    if (ov && !ov.classList.contains("hidden") && !ov.classList.contains("chrome-hidden")) showReaderChrome();
   }
   function bindTap(el, fn) {
     if (!el || el._tapBound) return;
@@ -28185,7 +28186,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.18";
+  var APP_VERSION = "1.6.19";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
