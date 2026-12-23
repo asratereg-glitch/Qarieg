@@ -1,5 +1,5 @@
 // sw.js — offline app shell (book files already live in IndexedDB)
-const CACHE = 'qari-shell-v-169';
+const CACHE = 'qari-shell-v-170';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.bundle.js',
