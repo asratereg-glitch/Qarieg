@@ -336,7 +336,14 @@ function progressEntry(book, updatedAt) {
     currentPage: book.currentPage || 0, currentChapter: book.currentChapter || 0,
     lastRead: book.lastRead || '', updatedAt: updatedAt || 0 };
 }
-export function mergeReadingProgress(a, b) {
+export const CONFLICT_KEY='qari.progressConflicts';
+export function deviceInfo(){try{let id=localStorage.getItem('qari.deviceId');if(!id){id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);localStorage.setItem('qari.deviceId',id);}return{id,label:/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||'')?'موبايل':'كمبيوتر'};}catch{return{id:'',label:'جهاز'};}}
+function queueProgressConflict(kept,other){try{const l=JSON.parse(localStorage.getItem(CONFLICT_KEY)||'[]');const i=l.findIndex(c=>c.bookId===kept.bookId);const it={bookId:kept.bookId,kept,other,at:Date.now()};if(i>=0)l[i]=it;else l.push(it);localStorage.setItem(CONFLICT_KEY,JSON.stringify(l));window.dispatchEvent(new CustomEvent('qari-progress-conflict'));}catch{}}
+export function getProgressConflicts(){try{return JSON.parse(localStorage.getItem(CONFLICT_KEY)||'[]');}catch{return[];}}
+export function resolveProgressConflict(bookId,useOther){const l=getProgressConflicts();const c=l.find(x=>x.bookId===bookId);if(!c)return false;const e=useOther?c.other:c.kept;const b=(state.books||[]).find(x=>x.id===bookId);if(b&&e){b.progress=e.progress;b.currentPage=e.currentPage;b.location=e.location;b.currentChapter=e.currentChapter;b.progressUpdatedAt=Date.now();const d=deviceInfo();b.progressDeviceId=d.id;b.progressDeviceLabel=d.label;save();}localStorage.setItem(CONFLICT_KEY,JSON.stringify(l.filter(x=>x.bookId!==bookId)));return true;}
+function mergeReadingProgress(a,b){const n=mergeReadingProgressNewest(a,b);const out={};for(const id of Object.keys(n)){const x=a&&a[id],y=b&&b[id];if(x&&y){const hi=(x.progress||0)>=(y.progress||0)?x:y,lo=hi===x?y:x;if((hi.progress||0)-(lo.progress||0)>0.01&&(lo.updatedAt||0)>(hi.updatedAt||0)){out[id]={...hi,bookId:id,updatedAt:lo.updatedAt};queueProgressConflict(out[id],{...lo,bookId:id});continue;}}out[id]=n[id];}return out;}
+
+function mergeReadingProgressNewest(a, b) {
   const out = {};
   for (const src of [a, b]) {
     if (!src || typeof src !== 'object') continue;
@@ -367,7 +374,7 @@ function applyEntry(book, e) {
   book.progress = e.progress || 0; book.location = e.location || '';
   book.currentPage = e.currentPage || 0; book.currentChapter = e.currentChapter || 0;
   if (e.lastRead) book.lastRead = e.lastRead;
-  book.progressUpdatedAt = e.updatedAt || 0;
+  book.progressUpdatedAt = e.updatedAt || 0; if(e.deviceId){book.progressDeviceId=e.deviceId;book.progressDeviceLabel=e.deviceLabel||'';}
 }
 export function applyReadingProgressToState(s, map) {
   if (!s) return s; s.readingProgress = map || {};
@@ -383,7 +390,7 @@ export function applyReadingProgressToBook(book) {
 export function saveReadingProgress(book, patch) {
   const entry = { progress: patch.progress || 0, location: patch.location || '',
     currentPage: patch.currentPage || 0, currentChapter: patch.currentChapter || 0,
-    lastRead: patch.lastRead || new Date().toISOString(), updatedAt: Date.now() };
+    lastRead: patch.lastRead || new Date().toISOString(), updatedAt: Date.now(), deviceId: deviceInfo().id, deviceLabel: deviceInfo().label }; book.progressDeviceId=entry.deviceId; book.progressDeviceLabel=entry.deviceLabel;
   if (!state.readingProgress || typeof state.readingProgress !== 'object') state.readingProgress = {};
   for (const k of progressKeys(book)) state.readingProgress[k] = entry;
   Object.assign(book, patch, { progressUpdatedAt: entry.updatedAt });

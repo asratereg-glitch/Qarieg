@@ -31,9 +31,9 @@ function getSyncCreds() {
 function requireToken() {
   const { token } = getSyncCreds();
   if (!token) throw new Error(t('publishNeedsSync'));
-  return token;
+  return String(token).replace(/\s+/g,'');
 }
-async function errOf(r) { let m = ''; try { m = (await r.json()).message || ''; } catch {} return `GitHub ${r.status}${m ? ': ' + m : ''}`; }
+async function errOf(r) { if(r.status===401) return 'GitHub رفض التوكن (401 Bad credentials) — غالبًا التوكن انتهى أو اتلغى. اعمل توكن جديد: GitHub Settings > Developer settings > Personal access tokens > Fine-grained tokens، اختار qari-public و qari-data وصلاحية Contents: Read and write، والصقه في إعدادات قارئ واضغط اربط، وبعدين جرّب تاني.'; let m = ''; try { m = (await r.json()).message || ''; } catch {} return `GitHub ${r.status}${m ? ': ' + m : ''}`; }
 function ghHeaders(token, extra) {
   const h = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   if (token) h.Authorization = 'Bearer ' + token;

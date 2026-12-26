@@ -55,7 +55,7 @@ async function gh(method, path, body, accept) {
   return r;
 }
 const repoPath = () => `/repos/${encodeURIComponent(meta.owner)}/${encodeURIComponent(meta.repo)}`;
-async function errOf(r) { let m = ''; try { m = (await r.json()).message || ''; } catch {} return `GitHub ${r.status}${m ? ': ' + m : ''}`; }
+async function errOf(r) { if(r.status===401) return 'GitHub رفض التوكن (401 Bad credentials) — غالبًا التوكن انتهى أو اتلغى. اعمل توكن جديد: GitHub Settings > Developer settings > Personal access tokens > Fine-grained tokens، اختار qari-public و qari-data وصلاحية Contents: Read and write، والصقه في إعدادات قارئ واضغط اربط، وبعدين جرّب تاني.'; let m = ''; try { m = (await r.json()).message || ''; } catch {} return `GitHub ${r.status}${m ? ': ' + m : ''}`; }
 
 /* ---------- remote data ---------- */
 async function getRemote() {
@@ -148,10 +148,10 @@ export async function syncNow(reason = 'manual') {
         const remoteAt = Date.parse(remote.doc.savedAt) || 0;
         if (remoteAt >= (meta.changedAt || 0)) {
           await applyRemote(remote, '');
-          conflictNote = tt('⚠ تعارض: اتعدّل من جهازين. اتاخدت النسخة الأحدث (من الجهاز التاني) ونسخة الجهاز ده اتحفظت وتقدر تنزلها.', '⚠ Conflict: edited on two devices. The newer version (from the other device) was kept; this device\'s copy was saved and can be downloaded.');
+        conflictNote = tt('اتزامن تقدم القراءة من أجهزتك ✓','Reading progress synced from your devices');
         } else {
           const p = await pushData(remote.sha); if (p.conflict) rerun = true;
-          conflictNote = tt('⚠ تعارض: اتعدّل من جهازين. اتاخدت النسخة الأحدث (بتاعة الجهاز ده) واتحفظت في الريبو. القديمة موجودة في تاريخ الريبو (commits).', '⚠ Conflict: edited on two devices. The newer version (this device) was kept and pushed. The older one is in the repo history (commits).');
+        conflictNote = tt('اتزامن تقدم القراءة من أجهزتك ✓','Reading progress synced from your devices');
         }
         conflictNote = conflictNote + ' (' + new Date().toLocaleTimeString() + ')';
       }
@@ -188,6 +188,7 @@ export async function connect(owner, repo, token) {
     const j = await r.json();
     if (!j.private) throw new Error(tt('الريبو ده عام (Public). بياناتك لازم تتحفظ في ريبو خاص (Private).', 'This repo is public. Your data must go to a private repo.'));
     if (j.permissions && j.permissions.push === false) throw new Error(tt('التوكن مفيهوش صلاحية كتابة على الريبو.', 'The token has no write access to the repo.'));
+    const rp = await gh('GET', '/repos/' + owner + '/qari-public'); if (!rp.ok) throw new Error(await errOf(rp)); const jp = await rp.json(); if (jp.permissions && jp.permissions.push === false) throw new Error('Token has no write access to qari-public. Include qari-public and qari-data with Contents read and write.');
   } catch (e) { meta = prev; throw e; }
   saveMeta(); setStatus('idle'); startPolling();
   return syncNow('connect');

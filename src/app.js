@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.19';
+export const APP_VERSION = '1.6.20';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -952,3 +952,8 @@ async function boot() {
   setTimeout(() => { const sp = $('#splash'); sp.style.opacity = '0'; setTimeout(() => sp.remove(), 450); }, 500);
 }
 boot();
+function showProgressConflicts(){try{const list=store.getProgressConflicts?store.getProgressConflicts():[];if(!list.length||document.getElementById('prog-conflict'))return;const c=list[0];const books=store.snapshot().books||[];const book=books.find(b=>b.id===c.bookId);const pct=e=>Math.round((e.progress||0)*100)+'%';const when=e=>e.updatedAt?new Date(e.updatedAt).toLocaleString('ar-EG'):'';
+const div=document.createElement('div');div.id='prog-conflict';div.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+div.innerHTML='<div style="background:var(--card,#fff);border-radius:16px;padding:20px;max-width:420px;width:100%"><h3>وصلت لفين في «'+((book&&book.title)||'الكتاب')+'»؟</h3><p>لقينا موضعين من أجهزتك وسيبنا الأبعد لحد ما تختار:</p><p>📖 الأبعد: '+pct(c.kept)+(c.kept.currentPage?' · صفحة '+c.kept.currentPage:'')+(c.kept.deviceLabel?' · '+c.kept.deviceLabel:'')+'<br><small>'+when(c.kept)+'</small></p><p>↩️ الأحدث الأقرب: '+pct(c.other)+(c.other.currentPage?' · صفحة '+c.other.currentPage:'')+(c.other.deviceLabel?' · '+c.other.deviceLabel:'')+'<br><small>'+when(c.other)+'</small></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id=pc-far class="btn primary">كمّل من الأبعد ('+pct(c.kept)+')</button><button id=pc-near class=btn>ارجع للأحدث ('+pct(c.other)+')</button></div></div>';
+document.body.appendChild(div);const done=u=>{store.resolveProgressConflict(c.bookId,u);div.remove();render();setTimeout(showProgressConflicts,300);};div.querySelector('#pc-far').onclick=()=>done(false);div.querySelector('#pc-near').onclick=()=>done(true);}catch(e){console.warn(e);}}
+window.addEventListener('qari-progress-conflict',()=>setTimeout(showProgressConflicts,600));setTimeout(showProgressConflicts,1500);

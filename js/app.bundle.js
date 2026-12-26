@@ -8,6 +8,7 @@
   // src/store.js
   var store_exports = {};
   __export(store_exports, {
+    CONFLICT_KEY: () => CONFLICT_KEY,
     addBook: () => addBook,
     addComment: () => addComment,
     addCustomShelf: () => addCustomShelf,
@@ -22,6 +23,7 @@
     createList: () => createList,
     currentStreak: () => currentStreak,
     deleteList: () => deleteList,
+    deviceInfo: () => deviceInfo,
     exportJSON: () => exportJSON,
     findBookByOl: () => findBookByOl,
     findBookByPublicId: () => findBookByPublicId,
@@ -31,6 +33,7 @@
     getList: () => getList,
     getMeta: () => getMeta,
     getMetaStale: () => getMetaStale,
+    getProgressConflicts: () => getProgressConflicts,
     getState: () => getState,
     importJSON: () => importJSON,
     isArchivedFinished: () => isArchivedFinished,
@@ -41,7 +44,6 @@
     listsOfBook: () => listsOfBook,
     load: () => load,
     logSession: () => logSession,
-    mergeReadingProgress: () => mergeReadingProgress,
     mergeRemoteProgress: () => mergeRemoteProgress,
     migrateTranslationsShelf: () => migrateTranslationsShelf,
     normalizeShelfValue: () => normalizeShelfValue,
@@ -55,6 +57,7 @@
     removeHighlight: () => removeHighlight,
     removeImage: () => removeImage,
     replaceState: () => replaceState,
+    resolveProgressConflict: () => resolveProgressConflict,
     save: () => save,
     saveReadingProgress: () => saveReadingProgress,
     sessionsThisYear: () => sessionsThisYear,
@@ -579,7 +582,76 @@
       updatedAt: updatedAt || 0
     };
   }
+  var CONFLICT_KEY = "qari.progressConflicts";
+  function deviceInfo() {
+    try {
+      let id = localStorage.getItem("qari.deviceId");
+      if (!id) {
+        id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem("qari.deviceId", id);
+      }
+      return { id, label: /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "") ? "\u0645\u0648\u0628\u0627\u064A\u0644" : "\u0643\u0645\u0628\u064A\u0648\u062A\u0631" };
+    } catch {
+      return { id: "", label: "\u062C\u0647\u0627\u0632" };
+    }
+  }
+  function queueProgressConflict(kept, other) {
+    try {
+      const l = JSON.parse(localStorage.getItem(CONFLICT_KEY) || "[]");
+      const i = l.findIndex((c) => c.bookId === kept.bookId);
+      const it = { bookId: kept.bookId, kept, other, at: Date.now() };
+      if (i >= 0) l[i] = it;
+      else l.push(it);
+      localStorage.setItem(CONFLICT_KEY, JSON.stringify(l));
+      window.dispatchEvent(new CustomEvent("qari-progress-conflict"));
+    } catch {
+    }
+  }
+  function getProgressConflicts() {
+    try {
+      return JSON.parse(localStorage.getItem(CONFLICT_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  }
+  function resolveProgressConflict(bookId, useOther) {
+    const l = getProgressConflicts();
+    const c = l.find((x) => x.bookId === bookId);
+    if (!c) return false;
+    const e = useOther ? c.other : c.kept;
+    const b = (state.books || []).find((x) => x.id === bookId);
+    if (b && e) {
+      b.progress = e.progress;
+      b.currentPage = e.currentPage;
+      b.location = e.location;
+      b.currentChapter = e.currentChapter;
+      b.progressUpdatedAt = Date.now();
+      const d = deviceInfo();
+      b.progressDeviceId = d.id;
+      b.progressDeviceLabel = d.label;
+      save();
+    }
+    localStorage.setItem(CONFLICT_KEY, JSON.stringify(l.filter((x) => x.bookId !== bookId)));
+    return true;
+  }
   function mergeReadingProgress(a, b) {
+    const n = mergeReadingProgressNewest(a, b);
+    const out = {};
+    for (const id of Object.keys(n)) {
+      const x = a && a[id], y = b && b[id];
+      if (x && y) {
+        const hi = (x.progress || 0) >= (y.progress || 0) ? x : y, lo = hi === x ? y : x;
+        if ((hi.progress || 0) - (lo.progress || 0) > 0.01 && (lo.updatedAt || 0) > (hi.updatedAt || 0)) {
+          out[id] = { ...hi, bookId: id, updatedAt: lo.updatedAt };
+          queueProgressConflict(out[id], { ...lo, bookId: id });
+          continue;
+        }
+      }
+      out[id] = n[id];
+    }
+    return out;
+  }
+  function mergeReadingProgressNewest(a, b) {
     const out = {};
     for (const src of [a, b]) {
       if (!src || typeof src !== "object") continue;
@@ -617,6 +689,10 @@
     book.currentChapter = e.currentChapter || 0;
     if (e.lastRead) book.lastRead = e.lastRead;
     book.progressUpdatedAt = e.updatedAt || 0;
+    if (e.deviceId) {
+      book.progressDeviceId = e.deviceId;
+      book.progressDeviceLabel = e.deviceLabel || "";
+    }
   }
   function applyReadingProgressToState(s, map) {
     if (!s) return s;
@@ -639,8 +715,12 @@
       currentPage: patch.currentPage || 0,
       currentChapter: patch.currentChapter || 0,
       lastRead: patch.lastRead || (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      deviceId: deviceInfo().id,
+      deviceLabel: deviceInfo().label
     };
+    book.progressDeviceId = entry.deviceId;
+    book.progressDeviceLabel = entry.deviceLabel;
     if (!state.readingProgress || typeof state.readingProgress !== "object") state.readingProgress = {};
     for (const k of progressKeys(book)) state.readingProgress[k] = entry;
     Object.assign(book, patch, { progressUpdatedAt: entry.updatedAt });
@@ -22626,9 +22706,10 @@ ${suffix}`;
   function requireToken() {
     const { token } = getSyncCreds();
     if (!token) throw new Error(t("publishNeedsSync"));
-    return token;
+    return String(token).replace(/\s+/g, "");
   }
   async function errOf(r) {
+    if (r.status === 401) return "GitHub \u0631\u0641\u0636 \u0627\u0644\u062A\u0648\u0643\u0646 (401 Bad credentials) \u2014 \u063A\u0627\u0644\u0628\u064B\u0627 \u0627\u0644\u062A\u0648\u0643\u0646 \u0627\u0646\u062A\u0647\u0649 \u0623\u0648 \u0627\u062A\u0644\u063A\u0649. \u0627\u0639\u0645\u0644 \u062A\u0648\u0643\u0646 \u062C\u062F\u064A\u062F: GitHub Settings > Developer settings > Personal access tokens > Fine-grained tokens\u060C \u0627\u062E\u062A\u0627\u0631 qari-public \u0648 qari-data \u0648\u0635\u0644\u0627\u062D\u064A\u0629 Contents: Read and write\u060C \u0648\u0627\u0644\u0635\u0642\u0647 \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0642\u0627\u0631\u0626 \u0648\u0627\u0636\u063A\u0637 \u0627\u0631\u0628\u0637\u060C \u0648\u0628\u0639\u062F\u064A\u0646 \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A.";
     let m = "";
     try {
       m = (await r.json()).message || "";
@@ -26825,7 +26906,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   function openListsPicker(getBook2, peekBook, onDone) {
     const m = document.createElement("div");
     m.className = "modal";
-    const render = () => {
+    const render2 = () => {
       const lists = getState().lists;
       m.innerHTML = `<div class="modal-card" style="max-width:420px"><div class="modal-head"><h2>\u{1F4CB} ${tr("\u0623\u0636\u0641 \u0644\u0642\u0627\u0626\u0645\u0629", "Add to list")}</h2><button class="icon-btn" id="lpClose">\u2715</button></div>
       <div id="lpRows">${lists.length ? "" : `<p class="muted">${tr("\u0645\u0639\u0646\u062F\u0643\u0634 \u0642\u0648\u0627\u0626\u0645 \u0644\u0633\u0647. \u0627\u0639\u0645\u0644 \u0623\u0648\u0644 \u0648\u0627\u062D\u062F\u0629:", "No lists yet. Create your first:")}</p>`}</div>
@@ -26845,7 +26926,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
             location.hash = "#/book/" + lib.id;
           } else {
             onDone();
-            render();
+            render2();
           }
         };
         host.appendChild(lab);
@@ -26865,7 +26946,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
           location.hash = "#/book/" + lib.id;
         } else {
           onDone();
-          render();
+          render2();
         }
       };
       m.querySelector("#lpNew").onclick = mk;
@@ -26880,7 +26961,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       }
     });
     document.body.appendChild(m);
-    render();
+    render2();
   }
 
   // src/lists.js
@@ -27343,6 +27424,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
   var repoPath = () => `/repos/${encodeURIComponent(meta.owner)}/${encodeURIComponent(meta.repo)}`;
   async function errOf2(r) {
+    if (r.status === 401) return "GitHub \u0631\u0641\u0636 \u0627\u0644\u062A\u0648\u0643\u0646 (401 Bad credentials) \u2014 \u063A\u0627\u0644\u0628\u064B\u0627 \u0627\u0644\u062A\u0648\u0643\u0646 \u0627\u0646\u062A\u0647\u0649 \u0623\u0648 \u0627\u062A\u0644\u063A\u0649. \u0627\u0639\u0645\u0644 \u062A\u0648\u0643\u0646 \u062C\u062F\u064A\u062F: GitHub Settings > Developer settings > Personal access tokens > Fine-grained tokens\u060C \u0627\u062E\u062A\u0627\u0631 qari-public \u0648 qari-data \u0648\u0635\u0644\u0627\u062D\u064A\u0629 Contents: Read and write\u060C \u0648\u0627\u0644\u0635\u0642\u0647 \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0642\u0627\u0631\u0626 \u0648\u0627\u0636\u063A\u0637 \u0627\u0631\u0628\u0637\u060C \u0648\u0628\u0639\u062F\u064A\u0646 \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A.";
     let m = "";
     try {
       m = (await r.json()).message || "";
@@ -27483,11 +27565,11 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
           const remoteAt = Date.parse(remote.doc.savedAt) || 0;
           if (remoteAt >= (meta.changedAt || 0)) {
             await applyRemote(remote, "");
-            conflictNote = tt("\u26A0 \u062A\u0639\u0627\u0631\u0636: \u0627\u062A\u0639\u062F\u0651\u0644 \u0645\u0646 \u062C\u0647\u0627\u0632\u064A\u0646. \u0627\u062A\u0627\u062E\u062F\u062A \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0623\u062D\u062F\u062B (\u0645\u0646 \u0627\u0644\u062C\u0647\u0627\u0632 \u0627\u0644\u062A\u0627\u0646\u064A) \u0648\u0646\u0633\u062E\u0629 \u0627\u0644\u062C\u0647\u0627\u0632 \u062F\u0647 \u0627\u062A\u062D\u0641\u0638\u062A \u0648\u062A\u0642\u062F\u0631 \u062A\u0646\u0632\u0644\u0647\u0627.", "\u26A0 Conflict: edited on two devices. The newer version (from the other device) was kept; this device's copy was saved and can be downloaded.");
+            conflictNote = tt("\u0627\u062A\u0632\u0627\u0645\u0646 \u062A\u0642\u062F\u0645 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0645\u0646 \u0623\u062C\u0647\u0632\u062A\u0643 \u2713", "Reading progress synced from your devices");
           } else {
             const p = await pushData(remote.sha);
             if (p.conflict) rerun = true;
-            conflictNote = tt("\u26A0 \u062A\u0639\u0627\u0631\u0636: \u0627\u062A\u0639\u062F\u0651\u0644 \u0645\u0646 \u062C\u0647\u0627\u0632\u064A\u0646. \u0627\u062A\u0627\u062E\u062F\u062A \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0623\u062D\u062F\u062B (\u0628\u062A\u0627\u0639\u0629 \u0627\u0644\u062C\u0647\u0627\u0632 \u062F\u0647) \u0648\u0627\u062A\u062D\u0641\u0638\u062A \u0641\u064A \u0627\u0644\u0631\u064A\u0628\u0648. \u0627\u0644\u0642\u062F\u064A\u0645\u0629 \u0645\u0648\u062C\u0648\u062F\u0629 \u0641\u064A \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0631\u064A\u0628\u0648 (commits).", "\u26A0 Conflict: edited on two devices. The newer version (this device) was kept and pushed. The older one is in the repo history (commits).");
+            conflictNote = tt("\u0627\u062A\u0632\u0627\u0645\u0646 \u062A\u0642\u062F\u0645 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0645\u0646 \u0623\u062C\u0647\u0632\u062A\u0643 \u2713", "Reading progress synced from your devices");
           }
           conflictNote = conflictNote + " (" + (/* @__PURE__ */ new Date()).toLocaleTimeString() + ")";
         }
@@ -27529,6 +27611,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       const j = await r.json();
       if (!j.private) throw new Error(tt("\u0627\u0644\u0631\u064A\u0628\u0648 \u062F\u0647 \u0639\u0627\u0645 (Public). \u0628\u064A\u0627\u0646\u0627\u062A\u0643 \u0644\u0627\u0632\u0645 \u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0631\u064A\u0628\u0648 \u062E\u0627\u0635 (Private).", "This repo is public. Your data must go to a private repo."));
       if (j.permissions && j.permissions.push === false) throw new Error(tt("\u0627\u0644\u062A\u0648\u0643\u0646 \u0645\u0641\u064A\u0647\u0648\u0634 \u0635\u0644\u0627\u062D\u064A\u0629 \u0643\u062A\u0627\u0628\u0629 \u0639\u0644\u0649 \u0627\u0644\u0631\u064A\u0628\u0648.", "The token has no write access to the repo."));
+      const rp = await gh("GET", "/repos/" + owner + "/qari-public");
+      if (!rp.ok) throw new Error(await errOf2(rp));
+      const jp = await rp.json();
+      if (jp.permissions && jp.permissions.push === false) throw new Error("Token has no write access to qari-public. Include qari-public and qari-data with Contents read and write.");
     } catch (e) {
       meta = prev2;
       throw e;
@@ -28186,7 +28272,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.19";
+  var APP_VERSION = "1.6.20";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -29475,4 +29561,32 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     }, 500);
   }
   boot();
+  function showProgressConflicts() {
+    try {
+      const list = getProgressConflicts ? getProgressConflicts() : [];
+      if (!list.length || document.getElementById("prog-conflict")) return;
+      const c = list[0];
+      const books = snapshot().books || [];
+      const book = books.find((b) => b.id === c.bookId);
+      const pct = (e) => Math.round((e.progress || 0) * 100) + "%";
+      const when = (e) => e.updatedAt ? new Date(e.updatedAt).toLocaleString("ar-EG") : "";
+      const div = document.createElement("div");
+      div.id = "prog-conflict";
+      div.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+      div.innerHTML = '<div style="background:var(--card,#fff);border-radius:16px;padding:20px;max-width:420px;width:100%"><h3>\u0648\u0635\u0644\u062A \u0644\u0641\u064A\u0646 \u0641\u064A \xAB' + (book && book.title || "\u0627\u0644\u0643\u062A\u0627\u0628") + "\xBB\u061F</h3><p>\u0644\u0642\u064A\u0646\u0627 \u0645\u0648\u0636\u0639\u064A\u0646 \u0645\u0646 \u0623\u062C\u0647\u0632\u062A\u0643 \u0648\u0633\u064A\u0628\u0646\u0627 \u0627\u0644\u0623\u0628\u0639\u062F \u0644\u062D\u062F \u0645\u0627 \u062A\u062E\u062A\u0627\u0631:</p><p>\u{1F4D6} \u0627\u0644\u0623\u0628\u0639\u062F: " + pct(c.kept) + (c.kept.currentPage ? " \xB7 \u0635\u0641\u062D\u0629 " + c.kept.currentPage : "") + (c.kept.deviceLabel ? " \xB7 " + c.kept.deviceLabel : "") + "<br><small>" + when(c.kept) + "</small></p><p>\u21A9\uFE0F \u0627\u0644\u0623\u062D\u062F\u062B \u0627\u0644\u0623\u0642\u0631\u0628: " + pct(c.other) + (c.other.currentPage ? " \xB7 \u0635\u0641\u062D\u0629 " + c.other.currentPage : "") + (c.other.deviceLabel ? " \xB7 " + c.other.deviceLabel : "") + "<br><small>" + when(c.other) + '</small></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id=pc-far class="btn primary">\u0643\u0645\u0651\u0644 \u0645\u0646 \u0627\u0644\u0623\u0628\u0639\u062F (' + pct(c.kept) + ")</button><button id=pc-near class=btn>\u0627\u0631\u062C\u0639 \u0644\u0644\u0623\u062D\u062F\u062B (" + pct(c.other) + ")</button></div></div>";
+      document.body.appendChild(div);
+      const done = (u) => {
+        resolveProgressConflict(c.bookId, u);
+        div.remove();
+        render();
+        setTimeout(showProgressConflicts, 300);
+      };
+      div.querySelector("#pc-far").onclick = () => done(false);
+      div.querySelector("#pc-near").onclick = () => done(true);
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+  window.addEventListener("qari-progress-conflict", () => setTimeout(showProgressConflicts, 600));
+  setTimeout(showProgressConflicts, 1500);
 })();
