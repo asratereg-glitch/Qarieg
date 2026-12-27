@@ -35,11 +35,11 @@ export function load() {
     }
   } catch (e) { console.warn('state load failed, starting fresh', e); }
   applyReadingProgressToState(state, readingProgressFromState(state));
-    if (migrateTranslationsShelf(state.books, true) | migrateFinishedBefore26(state)) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+    if (migrateTranslationsShelf(state.books, true) | migrateFinishedBefore26(state)) { try { try { if (!save._m) { save._m = 1; for (const k of ['qari.sync', 'qari.cloud']) { try { const m = JSON.parse(localStorage.getItem(k) || '{}'); let ch = 0; for (const f of ['hash', 'lastHash']) if (typeof m[f] === 'string' && m[f].length > 80) { m[f] = ''; ch = 1; } if (ch) localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} } } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v)); } catch (e) { try { localStorage.removeItem('qari.covers.v1'); for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('qari.series.')) localStorage.removeItem(k); } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image')) ? null : v)); } catch (e2) { console.warn('qari: could not persist state (storage full)', e2); } } } catch {} }
   return state;
 }
 export function save() {
-  localStorage.setItem(KEY, JSON.stringify(state));
+  try { if (!save._m) { save._m = 1; for (const k of ['qari.sync', 'qari.cloud']) { try { const m = JSON.parse(localStorage.getItem(k) || '{}'); let ch = 0; for (const f of ['hash', 'lastHash']) if (typeof m[f] === 'string' && m[f].length > 80) { m[f] = ''; ch = 1; } if (ch) localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} } } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v)); } catch (e) { try { localStorage.removeItem('qari.covers.v1'); for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('qari.series.')) localStorage.removeItem(k); } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image')) ? null : v)); } catch (e2) { console.warn('qari: could not persist state (storage full)', e2); } }
   listeners.forEach(fn => fn(state));
 }
 export function getState(){ return state; }

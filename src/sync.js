@@ -18,7 +18,7 @@ let hooks = { onApplied: () => {}, confirm: msg => window.confirm(msg), lang: ()
 
 const emit = () => subs.forEach(f => { try { f(); } catch {} });
 const setStatus = (s, err = '') => { status = s; lastError = err; emit(); };
-const saveMeta = () => localStorage.setItem(KEY, JSON.stringify(meta));
+const saveMeta = () => { if (typeof meta.hash === 'string' && meta.hash.length > 80) meta.hash = ''; try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch (e) { try { localStorage.removeItem('qari.covers.v1'); localStorage.setItem(KEY, JSON.stringify(meta)); } catch (e2) { console.warn('qari: could not save sync meta (storage full)', e2); } } };
 const tt = (ar, en) => (hooks.lang() === 'ar' ? ar : en);
 
 export const onStatus = fn => subs.add(fn);
@@ -29,17 +29,17 @@ export const info = () => ({
 });
 
 /* ---------- helpers ---------- */
-function canon(v) {
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
-  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+function canonStr(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonStr).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonStr(v[k])).join(',') + '}';
   return JSON.stringify(v);
 }
 function syncState(s) {            // what gets synced (no caches, no API keys)
-  const c = JSON.parse(JSON.stringify(s));
+  const c = JSON.parse(JSON.stringify(s, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v));
   delete c.metaCache; if (c.settings) delete c.settings.gbKey;
   return c;
 }
-const hashNow = () => canon(syncState(store.getState()));
+const canon = (v) => { const s = canonStr(v); let a = 2166136261, b = 16777619; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; } return s.length + ':' + a.toString(36) + ':' + b.toString(36); }; const hashNow = () => canon(syncState(store.getState()));
 const isEmptyLib = () => { const s = store.getState(); return !s.books.length && !s.lists.length && !s.highlights.length && !s.comments.length; };
 const b64 = str => { const bytes = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); };
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), c => c.charCodeAt(0)));

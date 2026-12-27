@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.20';
+export const APP_VERSION = '1.6.21';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -174,7 +174,7 @@ async function findCover1(title, author, k) {
     const r = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&author=${encodeURIComponent(author)}&limit=3&fields=cover_i,key`);
     const d = await r.json(); const hit = (d.docs || []).find(x => x.cover_i);
     ccache[k] = hit ? { cover: `https://covers.openlibrary.org/b/id/${hit.cover_i}-L.jpg`, olKey: (hit.key || '').replace('/works/', '') } : null;
-    try { localStorage.setItem(CKEY, JSON.stringify(ccache)); } catch {}
+    try { try { localStorage.setItem(CKEY, JSON.stringify(ccache)); } catch (e) {} } catch {}
   } catch { return null; }
   return ccache[k];
 }

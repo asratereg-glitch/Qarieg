@@ -27,17 +27,17 @@ export const info = () => ({
   status, error: lastError, note: lastNote, connected: !!auth.getUser(), lastSync: meta.lastSync,
 });
 
-function canon(v) {
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
-  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+function canonStr(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonStr).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonStr(v[k])).join(',') + '}';
   return JSON.stringify(v);
 }
 function syncState(s) {            // what gets synced (no caches, no API keys)
-  const c = JSON.parse(JSON.stringify(s));
+  const c = JSON.parse(JSON.stringify(s, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v));
   delete c.metaCache; if (c.settings) delete c.settings.gbKey;
   return c;
 }
-const hashNow = () => canon(syncState(store.getState()));
+const canon = (v) => { const s = canonStr(v); let a = 2166136261, b = 16777619; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; } return s.length + ':' + a.toString(36) + ':' + b.toString(36); }; const hashNow = () => canon(syncState(store.getState()));
 const isEmptyLib = () => { const s = store.getState(); return !s.books.length && !s.lists.length && !s.highlights.length && !s.comments.length; };
 const myId = () => { const u = auth.getUser(); return u ? u.id : ''; };
 

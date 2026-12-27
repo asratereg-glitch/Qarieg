@@ -134,14 +134,14 @@
     applyReadingProgressToState(state, readingProgressFromState(state));
     if (migrateTranslationsShelf(state.books, true) | migrateFinishedBefore26(state)) {
       try {
-        localStorage.setItem(KEY, JSON.stringify(state));
+        try { if (!save._m) { save._m = 1; for (const k of ['qari.sync', 'qari.cloud']) { try { const m = JSON.parse(localStorage.getItem(k) || '{}'); let ch = 0; for (const f of ['hash', 'lastHash']) if (typeof m[f] === 'string' && m[f].length > 80) { m[f] = ''; ch = 1; } if (ch) localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} } } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v)); } catch (e) { try { localStorage.removeItem('qari.covers.v1'); for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('qari.series.')) localStorage.removeItem(k); } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image')) ? null : v)); } catch (e2) { console.warn('qari: could not persist state (storage full)', e2); } }
       } catch {
       }
     }
     return state;
   }
   function save() {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    try { if (!save._m) { save._m = 1; for (const k of ['qari.sync', 'qari.cloud']) { try { const m = JSON.parse(localStorage.getItem(k) || '{}'); let ch = 0; for (const f of ['hash', 'lastHash']) if (typeof m[f] === 'string' && m[f].length > 80) { m[f] = ''; ch = 1; } if (ch) localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} } } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v)); } catch (e) { try { localStorage.removeItem('qari.covers.v1'); for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('qari.series.')) localStorage.removeItem(k); } localStorage.setItem(KEY, JSON.stringify(state, (k, v) => (typeof v === 'string' && v.startsWith('data:image')) ? null : v)); } catch (e2) { console.warn('qari: could not persist state (storage full)', e2); } }
     listeners.forEach((fn) => fn(state));
   }
   function getState() {
@@ -27368,7 +27368,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     lastError2 = err;
     emit2();
   };
-  var saveMeta = () => localStorage.setItem(KEY2, JSON.stringify(meta));
+  var saveMeta = () => { if (typeof meta.hash === 'string' && meta.hash.length > 80) meta.hash = ''; try { localStorage.setItem(KEY2, JSON.stringify(meta)); } catch (e) { try { localStorage.removeItem('qari.covers.v1'); localStorage.setItem(KEY2, JSON.stringify(meta)); } catch (e2) { console.warn('qari: could not save sync meta (storage full)', e2); } } };
   var tt = (ar2, en) => hooks.lang() === "ar" ? ar2 : en;
   var onStatus2 = (fn) => subs3.add(fn);
   var configure = (h) => Object.assign(hooks, h);
@@ -27383,18 +27383,18 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     lastSync: meta.lastSync,
     hasConflictBackup: !!conflictBackup
   });
-  function canon(v) {
-    if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
-    if (v && typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  function canonStr(v) {
+    if (Array.isArray(v)) return "[" + v.map(canonStr).join(",") + "]";
+    if (v && typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonStr(v[k])).join(",") + "}";
     return JSON.stringify(v);
   }
   function syncState(s) {
-    const c = JSON.parse(JSON.stringify(s));
+    const c = JSON.parse(JSON.stringify(s, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v));
     delete c.metaCache;
     if (c.settings) delete c.settings.gbKey;
     return c;
   }
-  var hashNow = () => canon(syncState(getState()));
+  var canon = (v) => { const s = canonStr(v); let a = 2166136261, b = 16777619; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; } return s.length + ':' + a.toString(36) + ':' + b.toString(36); }; var hashNow = () => canon(syncState(getState()));
   var isEmptyLib = () => {
     const s = getState();
     return !s.books.length && !s.lists.length && !s.highlights.length && !s.comments.length;
@@ -27710,7 +27710,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     lastError3 = err;
     emit3();
   };
-  var saveMeta2 = () => {
+  var saveMeta2 = () => { if (typeof meta2.lastHash === 'string' && meta2.lastHash.length > 80) meta2.lastHash = '';
     try {
       localStorage.setItem(KEY3, JSON.stringify(meta2));
     } catch {
@@ -27726,18 +27726,18 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     connected: !!getUser(),
     lastSync: meta2.lastSync
   });
-  function canon2(v) {
-    if (Array.isArray(v)) return "[" + v.map(canon2).join(",") + "]";
-    if (v && typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon2(v[k])).join(",") + "}";
+  function canonStr2(v) {
+    if (Array.isArray(v)) return "[" + v.map(canonStr2).join(",") + "]";
+    if (v && typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonStr2(v[k])).join(",") + "}";
     return JSON.stringify(v);
   }
   function syncState2(s) {
-    const c = JSON.parse(JSON.stringify(s));
+    const c = JSON.parse(JSON.stringify(s, (k, v) => (typeof v === 'string' && v.startsWith('data:image') && v.length > 50000) ? null : v));
     delete c.metaCache;
     if (c.settings) delete c.settings.gbKey;
     return c;
   }
-  var hashNow2 = () => canon2(syncState2(getState()));
+  var canon2 = (v) => { const s = canonStr2(v); let a = 2166136261, b = 16777619; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; } return s.length + ':' + a.toString(36) + ':' + b.toString(36); }; var hashNow2 = () => canon2(syncState2(getState()));
   var isEmptyLib2 = () => {
     const s = getState();
     return !s.books.length && !s.lists.length && !s.highlights.length && !s.comments.length;
@@ -28272,7 +28272,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.20";
+  var APP_VERSION = "1.6.21";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28459,7 +28459,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       const hit = (d.docs || []).find((x) => x.cover_i);
       ccache[k] = hit ? { cover: `https://covers.openlibrary.org/b/id/${hit.cover_i}-L.jpg`, olKey: (hit.key || "").replace("/works/", "") } : null;
       try {
-        localStorage.setItem(CKEY, JSON.stringify(ccache));
+        try { localStorage.setItem(CKEY, JSON.stringify(ccache)); } catch (e) {}
       } catch {
       }
     } catch {
