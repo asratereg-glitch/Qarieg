@@ -28371,7 +28371,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.23";
+  var APP_VERSION = "1.6.24";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -29670,7 +29670,10 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       const c = list[0];
       const books = snapshot().books || [];
       const book = books.find((b) => b.id === c.bookId);
-      const pct = (e) => Math.round((e.progress || 0) * 100) + "%";
+      const pct = (e) => {
+        const v = Number(e.progress) || 0;
+        return Math.round(v > 0 && v < 1 ? v * 100 : v) + "%";
+      };
       const when = (e) => e.updatedAt ? new Date(e.updatedAt).toLocaleString("ar-EG") : "";
       const div = document.createElement("div");
       div.id = "prog-conflict";
