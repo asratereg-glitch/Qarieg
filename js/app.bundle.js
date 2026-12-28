@@ -24887,7 +24887,7 @@ ${suffix}`;
       }
       return Math.round(v / 10) + "%";
     };
-    sl.addEventListener("pointerdown", () => pokeReaderChrome());
+    sl.addEventListener("pointerdown", () => showReaderChrome());
     sl.addEventListener("pointerdown", () => {
       sliderDrag = true;
     });
@@ -26081,6 +26081,7 @@ ${suffix}`;
       sy = e.clientY;
       down = 1;
       last = 0;
+      pokeReaderChrome();
     }, { passive: true });
     el.addEventListener("pointercancel", () => {
       down = 0;
@@ -28370,7 +28371,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.22";
+  var APP_VERSION = "1.6.23";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");

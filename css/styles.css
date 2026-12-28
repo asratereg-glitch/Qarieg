@@ -417,7 +417,7 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 #readerOverlay.chrome-hidden #readerBottom{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 #syncChip{min-height:40px;touch-action:manipulation;cursor:pointer;width:auto;padding:0 10px;font-size:13px}
 
-/* v1.6.22 mobile reader bottom bar: two rows, slider full width */
+/* v1.6.23 mobile reader bottom bar: two rows, slider full width */
 #readerBottom{box-sizing:border-box;max-width:100vw}
 #readerProgressBar{min-width:0}
 .reader-nav-btn{flex:none;touch-action:manipulation}
