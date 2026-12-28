@@ -83,7 +83,7 @@ function bindSlider() {
     if (R.rendition && R.locationsReady) { const tot = R.epub.locations.total; return `${Math.max(1, Math.round(v / 1000 * (tot - 1)) + 1)} / ${tot} · ${Math.round(v / 10)}%`; }
     return Math.round(v / 10) + '%';
   };
-  sl.addEventListener('pointerdown', () => { sliderDrag = true; });
+  sl.addEventListener('pointerdown',()=>pokeReaderChrome());sl.addEventListener('pointerdown', () => { sliderDrag = true; });
   sl.addEventListener('input', () => { sliderDrag = true; $('#readerProgressLabel').textContent = label(+sl.value); });
   sl.addEventListener('change', () => {
     sliderDrag = false; if (!R) return;
@@ -826,7 +826,7 @@ function bindChrome() {
     if (e.key === 'ArrowRight') (document.documentElement.dir === 'rtl' ? prev() : next());
     if (e.key === 'Escape') closeReader();
   });
-  bindTap($('#readerClose'),()=>closeReader(true)); const pb=$('#readerPrevBtn'); if(pb) bindTap(pb,()=>{navPrev();pokeReaderChrome()}); const nb=$('#readerNextBtn'); if(nb) bindTap(nb,()=>{navNext();pokeReaderChrome()});
+  bindTap($('#readerClose'),()=>closeReader(true)); const pb=$('#readerPrevBtn'); if(pb) bindTap(pb,()=>{prev();pokeReaderChrome()}); const nb=$('#readerNextBtn'); if(nb) bindTap(nb,()=>{next();pokeReaderChrome()});
   $('#ttsBtn').onclick = toggleTts;
   // EPUB 3 Media Overlays: play/pause button + time label, created once and
   // shown only while the current chapter has an overlay (see updateMoUi).
@@ -860,7 +860,7 @@ function bindChrome() {
   });
 }
 
-let chromeTimer=null;function showReaderChrome(){const ov=$("#readerOverlay");if(!ov)return;ov.classList.remove("chrome-hidden");clearTimeout(chromeTimer);chromeTimer=setTimeout(()=>{const o=$("#readerOverlay");if(o&&!o.classList.contains("hidden"))o.classList.add("chrome-hidden")},3500)}function hideReaderChrome(){const ov=$("#readerOverlay");if(!ov)return;clearTimeout(chromeTimer);ov.classList.add("chrome-hidden")}function pokeReaderChrome(){const ov=$("#readerOverlay");if(ov&&!ov.classList.contains("hidden")&&!ov.classList.contains("chrome-hidden"))showReaderChrome()}function bindTap(el,fn){if(!el||el._tapBound)return;el._tapBound=1;let sx=0,sy=0,last=0;el.addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY},{passive:true});el.addEventListener("pointerup",e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>14)return;last=Date.now();e.preventDefault();fn(e)});el.addEventListener("click",e=>{if(Date.now()-last<500)return;last=Date.now();fn(e)})}
+let chromeTimer=null;function showReaderChrome(){const ov=$("#readerOverlay");if(!ov)return;ov.classList.remove("chrome-hidden");clearTimeout(chromeTimer);chromeTimer=setTimeout(()=>{const o=$("#readerOverlay");if(o&&!o.classList.contains("hidden"))o.classList.add("chrome-hidden")},3500)}function hideReaderChrome(){const ov=$("#readerOverlay");if(!ov)return;clearTimeout(chromeTimer);ov.classList.add("chrome-hidden")}function pokeReaderChrome(){const ov=$("#readerOverlay");if(ov&&!ov.classList.contains("hidden")&&!ov.classList.contains("chrome-hidden"))showReaderChrome()}function bindTap(el,fn){if(!el||el._tapBound)return;el._tapBound=1;let sx=0,sy=0,last=0,down=0;el.addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY;down=1;last=0},{passive:true});el.addEventListener("pointercancel",()=>{down=0});el.addEventListener("pointerup",e=>{if(down&&Math.hypot(e.clientX-sx,e.clientY-sy)>14){down=0;return}down=0;last=Date.now();e.preventDefault();fn(e)});el.addEventListener("click",e=>{if(Date.now()-last<500)return;last=Date.now();fn(e)})}
 function toggleReaderChrome() {
   const ov = $('#readerOverlay'); if (!ov) return;
   // bars are hidden with visibility (no layout change): resizing the epub mid-book shifted the column offset and lost the page
