@@ -14,3 +14,10 @@ assert.ok(JSON.stringify(globalThis.localStorage._).includes("cfi-lo"),"newer-lo
 const merged2=store.mergeReadingProgress({b1:lo},{b1:{...hi,updatedAt:3000}});
 assert.equal(merged2.b1.progress,80,"reopen uses furthest newer");
 console.log("progress-sync tests passed");
+const ms = store.mergeStates({books:[{id:"a",status:"reading",addedAt:5},{id:"b",status:"reading",addedAt:5}],highlights:[{id:"h1"}],settings:{wordSelect:true},settingsUpdatedAt:100,deletedBooks:{}},{books:[{id:"a",status:"reading",addedAt:5}],highlights:[{id:"h2"}],settings:{wordSelect:false},settingsUpdatedAt:50,deletedBooks:{}});
+assert(ms.books.length===2,"stale remote must not delete local book");
+assert(ms.highlights.length===2,"highlights union");
+assert(ms.settings.wordSelect===true,"newer local settings win");
+const ms2 = store.mergeStates({books:[{id:"a",addedAt:5}],deletedBooks:{}},{books:[],deletedBooks:{a:999}});
+assert(ms2.books.length===0,"tombstone deletes");
+console.log("mergeStates tests passed");

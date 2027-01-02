@@ -47,6 +47,7 @@
     mergeReadingProgress: () => mergeReadingProgress,
     mergeReadingProgressNewest: () => mergeReadingProgressNewest,
     mergeRemoteProgress: () => mergeRemoteProgress,
+    mergeStates: () => mergeStates,
     migrateTranslationsShelf: () => migrateTranslationsShelf,
     normalizeShelfValue: () => normalizeShelfValue,
     onChange: () => onChange,
@@ -814,6 +815,41 @@
   function snapshot() {
     return JSON.parse(JSON.stringify(state));
   }
+  var _ts = (o) => Math.max(0, ...["updatedAt", "statusUpdatedAt", "progressUpdatedAt", "addedAt", "createdAt", "finishedAt"].map((k) => +(o || {})[k] || 0));
+  function unionById(local, remote) {
+    const m = /* @__PURE__ */ new Map();
+    const key = (x) => x && (x.id || (x.bookId ? x.bookId + "|" + (x.start || x.createdAt || "") : null));
+    for (const x of remote || []) {
+      const k = key(x);
+      if (k) m.set(k, x);
+    }
+    for (const x of local || []) {
+      const k = key(x);
+      if (!k) continue;
+      const r = m.get(k);
+      if (!r || _ts(x) > _ts(r)) m.set(k, x);
+    }
+    return [...m.values()];
+  }
+  function mergeStates(local, remote) {
+    const next2 = { ...DEFAULTS(), ...local, ...remote };
+    const tomb = { ...local.deletedBooks || {} };
+    for (const [id, t2] of Object.entries(remote.deletedBooks || {})) tomb[id] = Math.max(+tomb[id] || 0, +t2 || 0);
+    next2.deletedBooks = tomb;
+    next2.books = unionById(local.books, remote.books).filter((b) => !(tomb[b.id] > _ts(b)));
+    for (const k of ["lists", "highlights", "comments", "images", "sessions"]) next2[k] = unionById(local[k], remote[k]);
+    next2.customShelves = [.../* @__PURE__ */ new Set([...remote.customShelves || [], ...local.customShelves || []])];
+    next2.achievements = [.../* @__PURE__ */ new Set([...remote.achievements || [], ...local.achievements || []])];
+    const rd = { ...remote.readingDays || {} };
+    for (const [d, v] of Object.entries(local.readingDays || {})) rd[d] = Math.max(+rd[d] || 0, +v || 0);
+    next2.readingDays = rd;
+    const lt = +local.settingsUpdatedAt || 0, rt = +remote.settingsUpdatedAt || 0;
+    if (lt > rt) {
+      next2.settings = local.settings;
+      next2.settingsUpdatedAt = lt;
+    }
+    return next2;
+  }
   function replaceState(data) {
     const mergedProgress = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {}));
     if (!data || !Array.isArray(data.books)) throw new Error("not a qari database");
@@ -825,6 +861,7 @@
     if (!remoteMarker) {
       archivedRemote = archiveFinishedBooks(data.books, localMarker || Date.now());
     }
+    data = mergeStates(state, data);
     data.finishedBefore26MigrationAt = Math.max(localMarker, remoteMarker) || Date.now();
     state = Object.assign(DEFAULTS(), data);
     state.settings = Object.assign(DEFAULTS().settings, data.settings || {});
@@ -28440,7 +28477,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.27";
+  var APP_VERSION = "1.6.28";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");

@@ -404,6 +404,24 @@ export function saveReadingProgress(book, patch, opts) { const existing=newestEn
 /* ---- full snapshot / restore (database file) ---- */
 export function mergeRemoteProgress(data) { const m = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {})); applyReadingProgressToState(state, m); save(); return m; }
 export function snapshot() { return JSON.parse(JSON.stringify(state)); }
+const _ts = (o) => Math.max(0, ...["updatedAt","statusUpdatedAt","progressUpdatedAt","addedAt","createdAt","finishedAt"].map((k) => +((o || {})[k]) || 0));
+function unionById(local, remote) { const m = new Map(); const key = (x) => x && (x.id || (x.bookId ? x.bookId + "|" + (x.start || x.createdAt || "") : null)); for (const x of remote || []) { const k = key(x); if (k) m.set(k, x); } for (const x of local || []) { const k = key(x); if (!k) continue; const r = m.get(k); if (!r || _ts(x) > _ts(r)) m.set(k, x); } return [...m.values()]; }
+// Union merge: a stale remote must never delete local books/items or revert newer settings. Deletions propagate only via deletedBooks tombstones.
+export function mergeStates(local, remote) {
+  const next = { ...DEFAULTS(), ...local, ...remote };
+  const tomb = { ...(local.deletedBooks || {}) };
+  for (const [id, t] of Object.entries(remote.deletedBooks || {})) tomb[id] = Math.max(+tomb[id] || 0, +t || 0);
+  next.deletedBooks = tomb;
+  next.books = unionById(local.books, remote.books).filter((b) => !(tomb[b.id] > _ts(b)));
+  for (const k of ["lists","highlights","comments","images","sessions"]) next[k] = unionById(local[k], remote[k]);
+  next.customShelves = [...new Set([...(remote.customShelves || []), ...(local.customShelves || [])])];
+  next.achievements = [...new Set([...(remote.achievements || []), ...(local.achievements || [])])];
+  const rd = { ...(remote.readingDays || {}) }; for (const [d, v] of Object.entries(local.readingDays || {})) rd[d] = Math.max(+rd[d] || 0, +v || 0); next.readingDays = rd;
+  const lt = +local.settingsUpdatedAt || 0, rt = +remote.settingsUpdatedAt || 0;
+  if (lt > rt) { next.settings = local.settings; next.settingsUpdatedAt = lt; }
+  return next;
+}
+
 export function replaceState(data) {
   const mergedProgress = mergeReadingProgress(readingProgressFromState(state), readingProgressFromState(data || {}));
   if (!data || !Array.isArray(data.books)) throw new Error('not a qari database');
@@ -416,7 +434,7 @@ export function replaceState(data) {
     // finished books go to the archive; matching local books merged above.
     archivedRemote = archiveFinishedBooks(data.books, localMarker || Date.now());
   }
-  data.finishedBefore26MigrationAt = Math.max(localMarker, remoteMarker) || Date.now();
+  data = mergeStates(state, data); data.finishedBefore26MigrationAt = Math.max(localMarker, remoteMarker) || Date.now();
   state = Object.assign(DEFAULTS(), data);
   state.settings = Object.assign(DEFAULTS().settings, data.settings || {});
   applyReadingProgressToState(state, mergedProgress);
