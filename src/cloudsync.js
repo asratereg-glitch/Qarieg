@@ -7,7 +7,7 @@ import { supabase } from './supabase.js';
 import * as auth from './auth.js';
 
 const KEY = 'qari.cloud';
-const PUSH_DELAY = 2500, POLL_MS = 90000;
+const PUSH_DELAY = 2500, POLL_MS = 30000;
 
 let meta = { userId: '', lastSync: 0, lastHash: null, changedAt: 0, cloudUpdatedAt: 0 };
 let status = 'off';           // off | idle | syncing | error
@@ -143,11 +143,11 @@ export function onAuthChange() {
 }
 
 export async function ensureFresh(maxAgeMs) { if (!myId()) return; if (Date.now() - (meta.lastSync || 0) > (maxAgeMs || 15000)) await syncNow('open-book'); }
-export function flushSync() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; syncNow('flush'); } }
+export function flushSync() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; } return syncNow('flush'); }
 export function init() {
   try { const raw = localStorage.getItem(KEY); if (raw) Object.assign(meta, JSON.parse(raw)); } catch {}
   store.onChange(onLocalChange);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); else flushSync(); });
-  window.addEventListener('online', () => syncNow('online')); window.addEventListener('pagehide', flushSync);
+  window.addEventListener('online', () => syncNow('online')); window.addEventListener('qari:flush-sync', () => flushSync()); window.addEventListener('focus', () => syncNow('focus')); window.addEventListener('pagehide', flushSync);
   if (myId()) { setStatus('idle'); startPolling(); syncNow('start'); }
 }

@@ -44,6 +44,8 @@
     listsOfBook: () => listsOfBook,
     load: () => load,
     logSession: () => logSession,
+    mergeReadingProgress: () => mergeReadingProgress,
+    mergeReadingProgressNewest: () => mergeReadingProgressNewest,
     mergeRemoteProgress: () => mergeRemoteProgress,
     migrateTranslationsShelf: () => migrateTranslationsShelf,
     normalizeShelfValue: () => normalizeShelfValue,
@@ -58,10 +60,12 @@
     removeImage: () => removeImage,
     replaceState: () => replaceState,
     resolveProgressConflict: () => resolveProgressConflict,
+    sameReadingPosition: () => sameReadingPosition,
     save: () => save,
     saveReadingProgress: () => saveReadingProgress,
     sessionsThisYear: () => sessionsThisYear,
     setMeta: () => setMeta,
+    shouldStampProgress: () => shouldStampProgress,
     snapshot: () => snapshot,
     sortByLastRead: () => sortByLastRead,
     today: () => today,
@@ -77,6 +81,7 @@
   var DEFAULTS = () => ({
     version: 1,
     settings: {
+      wordSelect: false,
       lang: "ar",
       theme: "sepia",
       fontSize: 19,
@@ -764,7 +769,22 @@
     if (e && (e.updatedAt || 0) >= (book.progressUpdatedAt || 0)) applyEntry(book, e);
     return book;
   }
-  function saveReadingProgress(book, patch) {
+  function sameReadingPosition(a, b) {
+    if (!a || !b) return false;
+    const la = a.location || "", lb = b.location || "";
+    const dp = Math.abs((a.progress || 0) - (b.progress || 0));
+    if (la && lb) return la === lb && dp < 0.5;
+    return dp < 0.5 && (a.currentPage || 0) === (b.currentPage || 0) && (a.currentChapter || 0) === (b.currentChapter || 0);
+  }
+  function shouldStampProgress(existing, patch, opts) {
+    if (!existing) return true;
+    if (sameReadingPosition(existing, patch)) return false;
+    if (opts && opts.explicit === false && (patch.progress || 0) < (existing.progress || 0) - 1) return false;
+    return true;
+  }
+  function saveReadingProgress(book, patch, opts) {
+    const existing = newestEntry(state.readingProgress, book);
+    if (!shouldStampProgress(existing, patch, opts)) return existing;
     const entry = {
       progress: patch.progress || 0,
       location: patch.location || "",
@@ -25140,6 +25160,8 @@ ${suffix}`;
     });
   }
   async function openReader(book) {
+    document.body.classList.toggle("word-select-off", getState().settings.wordSelect !== true);
+    R.userNav = false;
     showReaderChrome();
     const ov = $4("#readerOverlay");
     ov.classList.remove("hidden");
@@ -25149,6 +25171,7 @@ ${suffix}`;
     $4("#selPop").classList.add("hidden");
     applyReadingProgressToBook(book);
     R = {
+      userNav: false,
       book,
       startedAt: Date.now(),
       pagesTurned: 0,
@@ -25221,6 +25244,25 @@ ${suffix}`;
     const wireContents = (c) => {
       try {
         const d = c.document;
+        try {
+          const st2 = d.createElement("style");
+          st2.id = "qariWordSelectStyle";
+          st2.textContent = getState().settings.wordSelect === true ? "" : "*{-webkit-user-select:none!important;user-select:none!important}";
+          (d.head || d.documentElement).appendChild(st2);
+          d.addEventListener("wheel", () => {
+            if (R) R.userNav = true;
+          }, { passive: true });
+          d.addEventListener("touchmove", () => {
+            if (R) R.userNav = true;
+          }, { passive: true });
+          d.addEventListener("pointerdown", (e) => {
+            if (R) {
+              R.tapX = e.clientX;
+              R.tapY = e.clientY;
+            }
+          }, { passive: true });
+        } catch (e) {
+        }
         if (!d || d.__qariWired) return;
         d.__qariWired = 1;
         try {
@@ -25283,6 +25325,13 @@ ${suffix}`;
       if (R.ttsActive) speakCurrent();
     });
     rendition.on("selected", (cfiRange, contents) => {
+      if (getState().settings.wordSelect !== true) {
+        try {
+          contents.window.getSelection().removeAllRanges();
+        } catch (e) {
+        }
+        return;
+      }
       const range = epub.getRange(cfiRange);
       const text = range ? range.toString().trim() : "";
       if (!text) return;
@@ -25672,6 +25721,7 @@ ${suffix}`;
     $4("#readerProgressFill").style.width = "0%";
   }
   function next() {
+    R.userNav = true;
     if (!R) return;
     if (R.rendition) R.rendition.next();
     else if (R.pdf && R.pdfPage < R.pdf.numPages) {
@@ -25683,6 +25733,7 @@ ${suffix}`;
     }
   }
   function prev() {
+    R.userNav = true;
     if (!R) return;
     if (R.rendition) R.rendition.prev();
     else if (R.pdf && R.pdfPage > 1) {
@@ -25697,9 +25748,13 @@ ${suffix}`;
     if (R) {
       clearTimeout(R._saveT);
       savePosition();
+      try {
+        window.dispatchEvent(new Event("qari:flush-sync"));
+      } catch (e) {
+      }
     }
   }
-  function savePosition() {
+  function savePosition(opts) {
     const patch = {};
     if (R.rendition) {
       const loc = R.rendition.currentLocation();
@@ -25718,7 +25773,9 @@ ${suffix}`;
       patch.location = String(R.txtIdx);
     } else return;
     Object.assign(R.book, patch);
-    saveReadingProgress(R.book, patch);
+    const saved = saveReadingProgress(R.book, patch, opts || { explicit: R.userNav });
+    if (saved) Object.assign(R.book, { progress: saved.progress, location: saved.location, currentPage: saved.currentPage, totalPages: saved.totalPages, progressUpdatedAt: saved.updatedAt });
+    R.userNav = false;
   }
   function updateProgress() {
     if (!R) return;
@@ -26123,7 +26180,7 @@ ${suffix}`;
       <button data-th="dark" class="${s.theme === "dark" ? "active" : ""}">${t("themeDark")}</button>
       <button data-th="black" class="${s.theme === "black" ? "active" : ""}">${t("themeBlack")}</button></div></div>
     <div style="margin-bottom:.6rem"><div style="font-size:.9rem;margin-bottom:.3rem">${t("fontFamily")}</div><div id="rFontHost"></div></div>
-    <div class="set-row"><span>${t("fontSize")}</span><input type="range" id="rFs" min="15" max="28" value="${s.fontSize}"><span id="rFsV">${s.fontSize}</span></div>
+    <div class="set-row"><span>\u062A\u062D\u062F\u064A\u062F \u0627\u0644\u0643\u0644\u0645\u0627\u062A \u0639\u0646\u062F \u0627\u0644\u0636\u063A\u0637</span><input type="checkbox" id="rWordSelect" ${s.wordSelect === true ? "checked" : ""}></div><div class="set-row"><span>${t("fontSize")}</span><input type="range" id="rFs" min="15" max="28" value="${s.fontSize}"><span id="rFsV">${s.fontSize}</span></div>
     <div class="set-row"><span>${t("lineHeight")}</span><input type="range" id="rLh" min="14" max="26" value="${Math.round(s.lineHeight * 10)}"></div>
     <div class="set-row"><span>${t("readingMode")}</span><div class="seg">
       <button data-flow="paginated" class="${s.flow === "paginated" ? "active" : ""}">${t("paginated")}</button>
@@ -26161,6 +26218,14 @@ ${suffix}`;
       } else if (R && R.txtPages) renderTxtPage();
       else if (R && R.pdf) renderPdfPage();
     });
+    panel.querySelector("#rWordSelect").onchange = (e) => {
+      upd({ wordSelect: e.target.checked });
+      document.body.classList.toggle("word-select-off", !e.target.checked);
+      if (R && R.rendition && R.book && R.book.location) try {
+        R.rendition.display(R.book.location);
+      } catch (x) {
+      }
+    };
     panel.querySelector("#rFs").oninput = (e) => {
       upd({ fontSize: +e.target.value });
       panel.querySelector("#rFsV").textContent = e.target.value;
@@ -27409,7 +27474,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   var DATA_PATH = "data.json";
   var MAX_FILE2 = 40 * 1024 * 1024;
   var PUSH_DELAY = 2500;
-  var POLL_MS = 9e4;
+  var POLL_MS = 3e4;
   var meta = { token: "", owner: "", repo: "qari-data", sha: null, hash: null, changedAt: 0, lastSync: 0 };
   var status2 = "off";
   var lastError2 = "";
@@ -27749,8 +27814,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     if (pushTimer) {
       clearTimeout(pushTimer);
       pushTimer = null;
-      syncNow("flush");
     }
+    return syncNow("flush");
   }
   function init2() {
     try {
@@ -27764,6 +27829,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       else flushSync();
     });
     window.addEventListener("online", () => syncNow("online"));
+    window.addEventListener("qari:flush-sync", () => flushSync());
+    window.addEventListener("focus", () => syncNow("focus"));
     window.addEventListener("pagehide", flushSync);
     if (meta.token) {
       setStatus("idle");
@@ -27775,7 +27842,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   // src/cloudsync.js
   var KEY3 = "qari.cloud";
   var PUSH_DELAY2 = 2500;
-  var POLL_MS2 = 9e4;
+  var POLL_MS2 = 3e4;
   var meta2 = { userId: "", lastSync: 0, lastHash: null, changedAt: 0, cloudUpdatedAt: 0 };
   var status3 = "off";
   var lastError3 = "";
@@ -27980,8 +28047,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     if (pushTimer2) {
       clearTimeout(pushTimer2);
       pushTimer2 = null;
-      syncNow2("flush");
     }
+    return syncNow2("flush");
   }
   function init3() {
     try {
@@ -27995,6 +28062,8 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       else flushSync2();
     });
     window.addEventListener("online", () => syncNow2("online"));
+    window.addEventListener("qari:flush-sync", () => flushSync2());
+    window.addEventListener("focus", () => syncNow2("focus"));
     window.addEventListener("pagehide", flushSync2);
     if (myId()) {
       setStatus2("idle");
@@ -28371,7 +28440,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.24";
+  var APP_VERSION = "1.6.25";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -28994,7 +29063,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       <div style="margin-bottom:.9rem"><div style="margin-bottom:.4rem;font-size:.9rem">${t("fontFamily")}</div><div id="fontHost"></div></div>
       <div class="set-row"><span>${t("readingMode")}</span>
         <div class="seg"><button data-flow="paginated" class="${s.flow === "paginated" ? "active" : ""}">${t("paginated")}</button><button data-flow="scrolled" class="${s.flow === "scrolled" ? "active" : ""}">${t("scrolled")}</button></div></div>
-      <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0">
+      <div class="set-row"><span>\u062A\u062D\u062F\u064A\u062F \u0627\u0644\u0643\u0644\u0645\u0627\u062A \u0639\u0646\u062F \u0627\u0644\u0636\u063A\u0637</span><input type="checkbox" id="wordSelectToggle" ${s.wordSelect === true ? "checked" : ""}></div><hr style="border:none;border-top:1px solid var(--border);margin:1rem 0">
       <div class="set-row" style="flex-wrap:wrap"><span>Google Books API key <span class="muted">(${getLang() === "ar" ? "\u0627\u062E\u062A\u064A\u0627\u0631\u064A\u060C \u0644\u0648 \u062A\u0642\u064A\u064A\u0645\u0627\u062A \u062C\u0648\u062C\u0644 \u0645\u0634 \u0638\u0627\u0647\u0631\u0629" : "optional, if Google ratings do not show"})</span></span><input id="gbKey" style="flex:1;min-width:200px" value="${esc(s.gbKey || "")}" placeholder="AIza\u2026"></div>
       <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0">
       <div id="findSitesBox" class="stat-card"></div>
@@ -29023,6 +29092,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
       upd({ flow: b.dataset.flow });
       renderSettings(view);
     });
+    $9("#wordSelectToggle", view).onchange = (e) => upd({ wordSelect: e.target.checked });
     $9("#fsRange", view).oninput = (e) => {
       $9("#fsVal", view).textContent = e.target.value;
       upd({ fontSize: +e.target.value });

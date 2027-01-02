@@ -1,0 +1,16 @@
+import assert from "node:assert";
+globalThis.localStorage={_:{},getItem(k){return this._[k]||null},setItem(k,v){this._[k]=v},removeItem(k){delete this._[k]}};
+globalThis.window=globalThis;
+const store=await import("../src/store.js");
+const hi={bookId:"b1",progress:80,location:"cfi-hi",currentPage:80,totalPages:100,updatedAt:1000};
+const lo={bookId:"b1",progress:20,location:"cfi-lo",currentPage:20,totalPages:100,updatedAt:2000};
+assert.equal(store.shouldStampProgress(hi,{...hi},{explicit:false}),false,"stale resume same place must not re-stamp");
+assert.equal(store.shouldStampProgress(hi,lo,{explicit:false}),false,"stale pull/flush must not move open reader back");
+assert.equal(store.shouldStampProgress(hi,lo,{explicit:true}),true,"explicit seek back stamps");
+assert.equal(store.shouldStampProgress(hi,{progress:81,location:"cfi-81",currentPage:81,totalPages:100},{explicit:false}),true,"scroll forward stamps");
+const merged=store.mergeReadingProgress({b1:hi},{b1:lo});
+assert.equal(merged.b1.progress,80,"newer-lower keeps furthest");
+assert.ok(JSON.stringify(globalThis.localStorage._).includes("cfi-lo"),"newer-lower queues choice");
+const merged2=store.mergeReadingProgress({b1:lo},{b1:{...hi,updatedAt:3000}});
+assert.equal(merged2.b1.progress,80,"reopen uses furthest newer");
+console.log("progress-sync tests passed");

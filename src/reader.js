@@ -229,7 +229,7 @@ async function showImagePanel() {
   });
 }
 
-export async function openReader(book) { showReaderChrome();
+export async function openReader(book) { document.body.classList.toggle('word-select-off',store.getState().settings.wordSelect!==true); R.userNav=false; showReaderChrome();
   const ov = $('#readerOverlay');
   ov.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
@@ -238,7 +238,7 @@ export async function openReader(book) { showReaderChrome();
   $('#selPop').classList.add('hidden');
 
   store.applyReadingProgressToBook(book);
-  R = {
+  R = { userNav: false,
     book, startedAt: Date.now(), pagesTurned: 0,
     epub: null, rendition: null, pdf: null, pdfPage: 1,
     txtPages: null, txtIdx: 0, ttsActive: false, locationsReady: false,
@@ -294,7 +294,7 @@ async function openEpub(blob, book) {
   // loaded section's document directly from the 'rendered' event (guarded to run once per doc)
   const wireContents = (c) => {
     try {
-      const d = c.document; if (!d || d.__qariWired) return; d.__qariWired = 1;
+      const d = c.document; try{const st2=d.createElement("style");st2.id="qariWordSelectStyle";st2.textContent=store.getState().settings.wordSelect===true?"":"*{-webkit-user-select:none!important;user-select:none!important}";(d.head||d.documentElement).appendChild(st2);d.addEventListener('wheel',()=>{if(R)R.userNav=true;},{passive:true});d.addEventListener('touchmove',()=>{if(R)R.userNav=true;},{passive:true});d.addEventListener('pointerdown',e=>{if(R){R.tapX=e.clientX;R.tapY=e.clientY;}},{passive:true});}catch(e){} if (!d || d.__qariWired) return; d.__qariWired = 1;
       try { const st = d.createElement('style'); st.textContent = fontFaceCSS(); d.head.appendChild(st); } catch (e) { console.warn('font inject failed', e); }
       placeEpubImages(c);
       // EPUB 3 Media Overlays: tap a sentence to jump the narration to it.
@@ -327,7 +327,7 @@ async function openEpub(blob, book) {
     syncMoChapter(); // page/chapter turn: keep, switch or stop the overlay cleanly
     if (R.ttsActive) speakCurrent();
   });
-  rendition.on('selected', (cfiRange, contents) => {
+  rendition.on('selected', (cfiRange, contents) => { if(store.getState().settings.wordSelect!==true){try{contents.window.getSelection().removeAllRanges();}catch(e){} return;}
     const range = epub.getRange(cfiRange);
     const text = range ? range.toString().trim() : '';
     if (!text) return;
@@ -599,21 +599,21 @@ function renderWebRef(book) {
 }
 
 /* ================= navigation / progress / position ================= */
-function next() {
+function next() { R.userNav=true;
   if (!R) return;
   if (R.rendition) R.rendition.next();
   else if (R.pdf && R.pdfPage < R.pdf.numPages) { R.pdfPage++; renderPdfPage(); }
   else if (R.txtPages && R.txtIdx < R.txtPages.length - 1) { R.txtIdx++; renderTxtPage(); }
 }
-function prev() {
+function prev() { R.userNav=true;
   if (!R) return;
   if (R.rendition) R.rendition.prev();
   else if (R.pdf && R.pdfPage > 1) { R.pdfPage--; renderPdfPage(); }
   else if (R.txtPages && R.txtIdx > 0) { R.txtIdx--; renderTxtPage(); }
 }
 
-function flushPosition() { if (R) { clearTimeout(R._saveT); savePosition(); } }
-function savePosition() {
+function flushPosition() { if (R) { clearTimeout(R._saveT); savePosition(); try{window.dispatchEvent(new Event('qari:flush-sync'));}catch(e){} } }
+function savePosition(opts) {
   const patch = {};
   if (R.rendition) {
     const loc = R.rendition.currentLocation();
@@ -632,7 +632,7 @@ function savePosition() {
     patch.location = String(R.txtIdx);
   } else return;
   Object.assign(R.book, patch);
-  store.saveReadingProgress(R.book, patch);
+  const saved=store.saveReadingProgress(R.book,patch,opts||{explicit:R.userNav}); if(saved)Object.assign(R.book,{progress:saved.progress,location:saved.location,currentPage:saved.currentPage,totalPages:saved.totalPages,progressUpdatedAt:saved.updatedAt}); R.userNav=false;
 }
 
 function updateProgress() {
@@ -878,7 +878,7 @@ function showSettingsPanel() {
       <button data-th="dark" class="${s.theme === 'dark' ? 'active' : ''}">${t('themeDark')}</button>
       <button data-th="black" class="${s.theme === 'black' ? 'active' : ''}">${t('themeBlack')}</button></div></div>
     <div style="margin-bottom:.6rem"><div style="font-size:.9rem;margin-bottom:.3rem">${t('fontFamily')}</div><div id="rFontHost"></div></div>
-    <div class="set-row"><span>${t('fontSize')}</span><input type="range" id="rFs" min="15" max="28" value="${s.fontSize}"><span id="rFsV">${s.fontSize}</span></div>
+    <div class="set-row"><span>تحديد الكلمات عند الضغط</span><input type="checkbox" id="rWordSelect" ${s.wordSelect===true?'checked':''}></div><div class="set-row"><span>${t('fontSize')}</span><input type="range" id="rFs" min="15" max="28" value="${s.fontSize}"><span id="rFsV">${s.fontSize}</span></div>
     <div class="set-row"><span>${t('lineHeight')}</span><input type="range" id="rLh" min="14" max="26" value="${Math.round(s.lineHeight * 10)}"></div>
     <div class="set-row"><span>${t('readingMode')}</span><div class="seg">
       <button data-flow="paginated" class="${s.flow === 'paginated' ? 'active' : ''}">${t('paginated')}</button>
@@ -902,7 +902,7 @@ function showSettingsPanel() {
     upd({ flow: b.dataset.flow });
     syncFlowClass(); if (R && R.rendition) { const bk = R.book; closeReader(false); openReader(bk); } else if (R && R.txtPages) renderTxtPage(); else if (R && R.pdf) renderPdfPage();
   });
-  panel.querySelector('#rFs').oninput = e => { upd({ fontSize: +e.target.value }); panel.querySelector('#rFsV').textContent = e.target.value; if (R && R.rendition) applyEpubTheme(); if (R && R.txtPages) renderTxtPage(); };
+  panel.querySelector('#rWordSelect').onchange=e=>{upd({wordSelect:e.target.checked});document.body.classList.toggle('word-select-off',!e.target.checked);if(R&&R.rendition&&R.book&&R.book.location)try{R.rendition.display(R.book.location);}catch(x){}};panel.querySelector('#rFs').oninput = e => { upd({ fontSize: +e.target.value }); panel.querySelector('#rFsV').textContent = e.target.value; if (R && R.rendition) applyEpubTheme(); if (R && R.txtPages) renderTxtPage(); };
   panel.querySelector('#rLh').oninput = e => { upd({ lineHeight: +e.target.value / 10 }); if (R && R.rendition) applyEpubTheme(); if (R && R.txtPages) renderTxtPage(); };
   panel.querySelector('#rRate').oninput = e => { upd({ ttsRate: +e.target.value / 10 }); panel.querySelector('#rRateV').textContent = (+e.target.value / 10) + 'x'; };
   bindVoicePicker(panel);

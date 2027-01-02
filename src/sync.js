@@ -7,7 +7,7 @@ const KEY = 'qari.sync';
 const API = 'https://api.github.com';
 const DATA_PATH = 'data.json';
 const MAX_FILE = 40 * 1024 * 1024;
-const PUSH_DELAY = 2500, POLL_MS = 90000;
+const PUSH_DELAY = 2500, POLL_MS = 30000;
 
 let meta = { token: '', owner: '', repo: 'qari-data', sha: null, hash: null, changedAt: 0, lastSync: 0 };
 let status = 'off';           // off | idle | syncing | error | conflict
@@ -212,11 +212,11 @@ function startPolling() {
 }
 
 export async function ensureFresh(maxAgeMs) { if (!meta.token) return; if (Date.now() - (meta.lastSync || 0) > (maxAgeMs || 15000)) await syncNow('open-book'); }
-export function flushSync() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; syncNow('flush'); } }
+export function flushSync() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; } return syncNow('flush'); }
 export function init() {
   try { const raw = localStorage.getItem(KEY); if (raw) Object.assign(meta, JSON.parse(raw)); } catch {}
   store.onChange(onLocalChange);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); else flushSync(); });
-  window.addEventListener('online', () => syncNow('online')); window.addEventListener('pagehide', flushSync);
+  window.addEventListener('online', () => syncNow('online')); window.addEventListener('qari:flush-sync', () => flushSync()); window.addEventListener('focus', () => syncNow('focus')); window.addEventListener('pagehide', flushSync);
   if (meta.token) { setStatus('idle'); startPolling(); syncNow('start'); }
 }

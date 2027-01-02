@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.24';
+export const APP_VERSION = '1.6.25';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -529,7 +529,7 @@ function renderSettings(view) {
       <div style="margin-bottom:.9rem"><div style="margin-bottom:.4rem;font-size:.9rem">${t('fontFamily')}</div><div id="fontHost"></div></div>
       <div class="set-row"><span>${t('readingMode')}</span>
         <div class="seg"><button data-flow="paginated" class="${s.flow === 'paginated' ? 'active' : ''}">${t('paginated')}</button><button data-flow="scrolled" class="${s.flow === 'scrolled' ? 'active' : ''}">${t('scrolled')}</button></div></div>
-      <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0">
+      <div class="set-row"><span>تحديد الكلمات عند الضغط</span><input type="checkbox" id="wordSelectToggle" ${s.wordSelect===true?'checked':''}></div><hr style="border:none;border-top:1px solid var(--border);margin:1rem 0">
       <div class="set-row" style="flex-wrap:wrap"><span>Google Books API key <span class="muted">(${getLang() === 'ar' ? 'اختياري، لو تقييمات جوجل مش ظاهرة' : 'optional, if Google ratings do not show'})</span></span><input id="gbKey" style="flex:1;min-width:200px" value="${esc(s.gbKey || '')}" placeholder="AIza…"></div>
       <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0">
       <div id="findSitesBox" class="stat-card"></div>
@@ -545,7 +545,7 @@ function renderSettings(view) {
   $$('.seg [data-lang]', view).forEach(b => b.onclick = () => { upd({ lang: b.dataset.lang }); route(); });
   $$('.seg [data-th]', view).forEach(b => b.onclick = () => { upd({ theme: b.dataset.th }); renderSettings(view); });
   $$('.seg [data-flow]', view).forEach(b => b.onclick = () => { upd({ flow: b.dataset.flow }); renderSettings(view); });
-  $('#fsRange', view).oninput = e => { $('#fsVal', view).textContent = e.target.value; upd({ fontSize: +e.target.value }); };
+  $('#wordSelectToggle', view).onchange=e=>upd({wordSelect:e.target.checked});$('#fsRange', view).oninput = e => { $('#fsVal', view).textContent = e.target.value; upd({ fontSize: +e.target.value }); };
   $('#lhRange', view).oninput = e => { const v = (+e.target.value / 10).toFixed(1); $('#lhVal', view).textContent = v; upd({ lineHeight: +v }); };
   $('#fontHost', view).appendChild(fontPicker(s.fontFamily, id => upd({ fontFamily: id })));
   { const fh = $('#findSitesBox', view); const rf = () => renderFindSitesSettings(fh, rf); rf(); }

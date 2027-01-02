@@ -3,7 +3,7 @@ const KEY = 'qari.state.v1';
 
 const DEFAULTS = () => ({
   version: 1,
-  settings: {
+  settings: { wordSelect: false,
     lang: 'ar', theme: 'sepia', fontSize: 19, lineHeight: 1.9,
     fontFamily: 'auto', flow: 'paginated', ttsVoice: '', ttsVoices: {}, ttsRate: 1,
     goalYear: 24, goalMonth: 2, uiLangToggled: false, gbKey: '', layout: 'auto', findSites: [],
@@ -341,9 +341,9 @@ export function deviceInfo(){try{let id=localStorage.getItem('qari.deviceId');if
 function queueProgressConflict(kept,other){try{const l=JSON.parse(localStorage.getItem(CONFLICT_KEY)||'[]');const i=l.findIndex(c=>c.bookId===kept.bookId);const it={bookId:kept.bookId,kept,other,at:Date.now()};if(i>=0)l[i]=it;else l.push(it);localStorage.setItem(CONFLICT_KEY,JSON.stringify(l));window.dispatchEvent(new CustomEvent('qari-progress-conflict'));}catch{}}
 export function getProgressConflicts(){try{return JSON.parse(localStorage.getItem(CONFLICT_KEY)||'[]');}catch{return[];}}
 export function resolveProgressConflict(bookId,useOther){const l=getProgressConflicts();const c=l.find(x=>x.bookId===bookId);if(!c)return false;const e=useOther?c.other:c.kept;const b=(state.books||[]).find(x=>x.id===bookId);if(b&&e){b.progress=e.progress;b.currentPage=e.currentPage;b.location=e.location;b.currentChapter=e.currentChapter;b.progressUpdatedAt=Date.now();const d=deviceInfo();b.progressDeviceId=d.id;b.progressDeviceLabel=d.label;save();}localStorage.setItem(CONFLICT_KEY,JSON.stringify(l.filter(x=>x.bookId!==bookId)));return true;}
-function mergeReadingProgress(a,b){const n=mergeReadingProgressNewest(a,b);const out={};for(const id of Object.keys(n)){const x=a&&a[id],y=b&&b[id];if(x&&y){const hi=(x.progress||0)>=(y.progress||0)?x:y,lo=hi===x?y:x;if((hi.progress||0)-(lo.progress||0)>0.01&&(lo.updatedAt||0)>(hi.updatedAt||0)){out[id]={...hi,bookId:id,updatedAt:lo.updatedAt};queueProgressConflict(out[id],{...lo,bookId:id});continue;}}out[id]=n[id];}return out;}
+export function mergeReadingProgress(a,b){const n=mergeReadingProgressNewest(a,b);const out={};for(const id of Object.keys(n)){const x=a&&a[id],y=b&&b[id];if(x&&y){const hi=(x.progress||0)>=(y.progress||0)?x:y,lo=hi===x?y:x;if((hi.progress||0)-(lo.progress||0)>0.01&&(lo.updatedAt||0)>(hi.updatedAt||0)){out[id]={...hi,bookId:id,updatedAt:lo.updatedAt};queueProgressConflict(out[id],{...lo,bookId:id});continue;}}out[id]=n[id];}return out;}
 
-function mergeReadingProgressNewest(a, b) {
+export function mergeReadingProgressNewest(a, b) {
   const out = {};
   for (const src of [a, b]) {
     if (!src || typeof src !== 'object') continue;
@@ -387,7 +387,8 @@ export function applyReadingProgressToBook(book) {
   if (e && (e.updatedAt || 0) >= (book.progressUpdatedAt || 0)) applyEntry(book, e);
   return book;
 }
-export function saveReadingProgress(book, patch) {
+export function sameReadingPosition(a,b){if(!a||!b)return false;const la=a.location||'',lb=b.location||'';const dp=Math.abs((a.progress||0)-(b.progress||0));if(la&&lb)return la===lb&&dp<0.5;return dp<0.5&&(a.currentPage||0)===(b.currentPage||0)&&(a.currentChapter||0)===(b.currentChapter||0);}export function shouldStampProgress(existing,patch,opts){if(!existing)return true;if(sameReadingPosition(existing,patch))return false;if(opts&&opts.explicit===false&&(patch.progress||0)<(existing.progress||0)-1)return false;return true;}
+export function saveReadingProgress(book, patch, opts) { const existing=newestEntry(state.readingProgress,book); if(!shouldStampProgress(existing,patch,opts)) return existing;
   const entry = { progress: patch.progress || 0, location: patch.location || '',
     currentPage: patch.currentPage || 0, currentChapter: patch.currentChapter || 0,
     lastRead: patch.lastRead || new Date().toISOString(), updatedAt: Date.now(), deviceId: deviceInfo().id, deviceLabel: deviceInfo().label }; book.progressDeviceId=entry.deviceId; book.progressDeviceLabel=entry.deviceLabel;

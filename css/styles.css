@@ -432,3 +432,6 @@ html[data-device=desktop] .grid{grid-template-columns:repeat(auto-fill,minmax(16
 #readerProgressBar{order:5;flex:1 1 100%;width:100%;height:34px}
 #pageSlider{height:34px;touch-action:none}
 }
+
+body.word-select-off #readerStage,body.word-select-off #readerStage *{-webkit-user-select:none!important;user-select:none!important}
+
