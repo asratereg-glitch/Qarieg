@@ -25775,7 +25775,7 @@ ${suffix}`;
     Object.assign(R.book, patch);
     const saved = saveReadingProgress(R.book, patch, opts || { explicit: R.userNav });
     if (saved) Object.assign(R.book, { progress: saved.progress, location: saved.location, currentPage: saved.currentPage, totalPages: saved.totalPages, progressUpdatedAt: saved.updatedAt });
-    R.userNav = false;
+    if (R) R.userNav = false;
   }
   function updateProgress() {
     if (!R) return;
@@ -28440,7 +28440,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.25";
+  var APP_VERSION = "1.6.26";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");

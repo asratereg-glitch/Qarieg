@@ -632,7 +632,7 @@ function savePosition(opts) {
     patch.location = String(R.txtIdx);
   } else return;
   Object.assign(R.book, patch);
-  const saved=store.saveReadingProgress(R.book,patch,opts||{explicit:R.userNav}); if(saved)Object.assign(R.book,{progress:saved.progress,location:saved.location,currentPage:saved.currentPage,totalPages:saved.totalPages,progressUpdatedAt:saved.updatedAt}); R.userNav=false;
+  const saved=store.saveReadingProgress(R.book,patch,opts||{explicit:R.userNav}); if(saved)Object.assign(R.book,{progress:saved.progress,location:saved.location,currentPage:saved.currentPage,totalPages:saved.totalPages,progressUpdatedAt:saved.updatedAt}); if(R)R.userNav=false;
 }
 
 function updateProgress() {
