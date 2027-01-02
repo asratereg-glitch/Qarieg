@@ -25161,7 +25161,7 @@ ${suffix}`;
   }
   async function openReader(book) {
     document.body.classList.toggle("word-select-off", getState().settings.wordSelect !== true);
-    R.userNav = false;
+    if (R) R.userNav = false;
     showReaderChrome();
     const ov = $4("#readerOverlay");
     ov.classList.remove("hidden");
@@ -28440,7 +28440,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.26";
+  var APP_VERSION = "1.6.27";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");

@@ -229,7 +229,7 @@ async function showImagePanel() {
   });
 }
 
-export async function openReader(book) { document.body.classList.toggle('word-select-off',store.getState().settings.wordSelect!==true); R.userNav=false; showReaderChrome();
+export async function openReader(book) { document.body.classList.toggle('word-select-off',store.getState().settings.wordSelect!==true); if(R)R.userNav=false; showReaderChrome();
   const ov = $('#readerOverlay');
   ov.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
