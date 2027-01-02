@@ -890,7 +890,7 @@ function showSettingsPanel() {
       </div>
       <div class="muted" id="rVoiceHint" style="font-size:.78rem"></div></div>
     <div class="set-row"><span>${t('ttsSpeed')}</span><input type="range" id="rRate" min="5" max="20" value="${Math.round((s.ttsRate || 1) * 10)}"><span id="rRateV">${s.ttsRate || 1}x</span></div>`;
-  const upd = (patch) => { Object.assign(store.getState().settings, patch); store.save(); };
+  const upd = (patch) => { Object.assign(store.getState().settings, patch); store.getState().settingsUpdatedAt = Date.now(); store.save(); };
   panel.querySelector('#rFontHost').appendChild(fontPicker(s.fontFamily, id => { upd({ fontFamily: id }); if (R && R.rendition) applyEpubTheme(); if (R && R.txtPages) renderTxtPage(); }));
   panel.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
     upd({ theme: b.dataset.th }); document.body.dataset.theme = b.dataset.th;

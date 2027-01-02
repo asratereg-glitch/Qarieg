@@ -23,7 +23,7 @@ export { db, store, t, getLang };
 
 /* App version — bump this with every release so the user can tell at a
    glance (Settings page + Account page) whether the new bundle is live. */
-export const APP_VERSION = '1.6.29';
+export const APP_VERSION = '1.6.30';
 
 /* Link a file from the device to an existing book (so it can be read). Must be called from a click handler. */
 export function pickBookFile(book) {
@@ -541,7 +541,7 @@ function renderSettings(view) {
       <p class="muted">${t('importNote')}</p>
       <input type="file" id="importFile" accept=".json" hidden>
     </div>`;
-  const upd = (patch) => { Object.assign(store.getState().settings, patch); store.save(); applySettings(); };
+  const upd = (patch) => { Object.assign(store.getState().settings, patch); store.getState().settingsUpdatedAt = Date.now(); store.save(); applySettings(); };
   $$('.seg [data-lang]', view).forEach(b => b.onclick = () => { upd({ lang: b.dataset.lang }); route(); });
   $$('.seg [data-th]', view).forEach(b => b.onclick = () => { upd({ theme: b.dataset.th }); renderSettings(view); });
   $$('.seg [data-flow]', view).forEach(b => b.onclick = () => { upd({ flow: b.dataset.flow }); renderSettings(view); });

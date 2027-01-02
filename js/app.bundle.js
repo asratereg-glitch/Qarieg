@@ -26231,6 +26231,7 @@ ${suffix}`;
     <div class="set-row"><span>${t("ttsSpeed")}</span><input type="range" id="rRate" min="5" max="20" value="${Math.round((s.ttsRate || 1) * 10)}"><span id="rRateV">${s.ttsRate || 1}x</span></div>`;
     const upd = (patch) => {
       Object.assign(getState().settings, patch);
+      getState().settingsUpdatedAt = Date.now();
       save();
     };
     panel.querySelector("#rFontHost").appendChild(fontPicker(s.fontFamily, (id) => {
@@ -28477,7 +28478,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.29";
+  var APP_VERSION = "1.6.30";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");
@@ -29114,6 +29115,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
     </div>`;
     const upd = (patch) => {
       Object.assign(getState().settings, patch);
+      getState().settingsUpdatedAt = Date.now();
       save();
       applySettings();
     };
