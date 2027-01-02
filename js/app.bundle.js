@@ -838,8 +838,8 @@
     next2.deletedBooks = tomb;
     next2.books = unionById(local.books, remote.books).filter((b) => !(tomb[b.id] > _ts(b)));
     for (const k of ["lists", "highlights", "comments", "images", "sessions"]) next2[k] = unionById(local[k], remote[k]);
-    next2.customShelves = [.../* @__PURE__ */ new Set([...remote.customShelves || [], ...local.customShelves || []])];
-    next2.achievements = [.../* @__PURE__ */ new Set([...remote.achievements || [], ...local.achievements || []])];
+    next2.customShelves = [.../* @__PURE__ */ new Set([...Array.isArray(remote.customShelves) ? remote.customShelves : [], ...Array.isArray(local.customShelves) ? local.customShelves : []])];
+    next2.achievements = Array.isArray(remote.achievements) || Array.isArray(local.achievements) ? [.../* @__PURE__ */ new Set([...Array.isArray(remote.achievements) ? remote.achievements : [], ...Array.isArray(local.achievements) ? local.achievements : []])] : { ...local.achievements || {}, ...remote.achievements || {} };
     const rd = { ...remote.readingDays || {} };
     for (const [d, v] of Object.entries(local.readingDays || {})) rd[d] = Math.max(+rd[d] || 0, +v || 0);
     next2.readingDays = rd;
@@ -28477,7 +28477,7 @@ ${h.note ? h.note + "\n\n" : ""}\u2014 *${new Date(h.createdAt).toLocaleDateStri
   }
 
   // src/app.js
-  var APP_VERSION = "1.6.28";
+  var APP_VERSION = "1.6.29";
   function pickBookFile(book) {
     return new Promise((resolve) => {
       const inp = document.createElement("input");

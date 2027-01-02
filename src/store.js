@@ -414,8 +414,8 @@ export function mergeStates(local, remote) {
   next.deletedBooks = tomb;
   next.books = unionById(local.books, remote.books).filter((b) => !(tomb[b.id] > _ts(b)));
   for (const k of ["lists","highlights","comments","images","sessions"]) next[k] = unionById(local[k], remote[k]);
-  next.customShelves = [...new Set([...(remote.customShelves || []), ...(local.customShelves || [])])];
-  next.achievements = [...new Set([...(remote.achievements || []), ...(local.achievements || [])])];
+  next.customShelves = [...new Set([...(Array.isArray(remote.customShelves)?remote.customShelves:[]), ...(Array.isArray(local.customShelves)?local.customShelves:[])])];
+  next.achievements = (Array.isArray(remote.achievements)||Array.isArray(local.achievements)) ? [...new Set([...(Array.isArray(remote.achievements)?remote.achievements:[]), ...(Array.isArray(local.achievements)?local.achievements:[])])] : { ...(local.achievements||{}), ...(remote.achievements||{}) };
   const rd = { ...(remote.readingDays || {}) }; for (const [d, v] of Object.entries(local.readingDays || {})) rd[d] = Math.max(+rd[d] || 0, +v || 0); next.readingDays = rd;
   const lt = +local.settingsUpdatedAt || 0, rt = +remote.settingsUpdatedAt || 0;
   if (lt > rt) { next.settings = local.settings; next.settingsUpdatedAt = lt; }
